@@ -98,6 +98,9 @@ type record struct {
 			OutputTokens        int64 `json:"output_tokens"`
 			CacheCreationTokens int64 `json:"cache_creation_input_tokens"`
 			CacheReadTokens     int64 `json:"cache_read_input_tokens"`
+			CacheCreation       *struct {
+				OneHourTokens int64 `json:"ephemeral_1h_input_tokens"`
+			} `json:"cache_creation"`
 			OutputTokensDetails *struct {
 				ThinkingTokens int64 `json:"thinking_tokens"`
 			} `json:"output_tokens_details"`
@@ -196,6 +199,11 @@ func (s *Source) parse(line []byte, resolve func(string) string) (event.UsageEve
 	}
 	if d := m.Usage.OutputTokensDetails; d != nil {
 		e.Tokens.Reasoning = d.ThinkingTokens // already included in Output
+	}
+	if c := m.Usage.CacheCreation; c != nil {
+		// part of CacheWrite; capped because one record in testing had a 1h
+		// count above a total of zero
+		e.Tokens.CacheWrite1h = min(c.OneHourTokens, e.Tokens.CacheWrite)
 	}
 	if err := e.Validate(); err != nil {
 		slog.Debug("skip claude code record", "reason", err.Error())

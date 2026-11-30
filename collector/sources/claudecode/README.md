@@ -27,6 +27,7 @@ Only records with `"type": "assistant"`, and only these fields:
 | `message.usage.input_tokens` | `tokens.input` |
 | `message.usage.output_tokens` | `tokens.output` |
 | `message.usage.cache_creation_input_tokens` | `tokens.cache_write` |
+| `message.usage.cache_creation.ephemeral_1h_input_tokens` | `tokens.cache_write_1h` (the 1-hour part of `cache_write`, capped at it) |
 | `message.usage.cache_read_input_tokens` | `tokens.cache_read` |
 | `message.usage.output_tokens_details.thinking_tokens` | `tokens.reasoning` (already included in `output`) |
 | `version` | `source_version` |
