@@ -99,12 +99,17 @@ var (
 
 // Tokens holds token counts. Missing counts are zero. Cache reads and writes stay
 // separate because they are priced differently.
+//
+// CacheWrite1h and Reasoning are breakdowns, not extra tokens: CacheWrite1h is
+// the part of CacheWrite written to the 1-hour cache (priced higher than the
+// 5-minute cache), and Reasoning is the part of Output spent on thinking.
 type Tokens struct {
-	Input      int64 `json:"input"`
-	Output     int64 `json:"output"`
-	CacheRead  int64 `json:"cache_read"`
-	CacheWrite int64 `json:"cache_write"`
-	Reasoning  int64 `json:"reasoning"`
+	Input        int64 `json:"input"`
+	Output       int64 `json:"output"`
+	CacheRead    int64 `json:"cache_read"`
+	CacheWrite   int64 `json:"cache_write"`
+	CacheWrite1h int64 `json:"cache_write_1h"`
+	Reasoning    int64 `json:"reasoning"`
 }
 
 // UsageEvent is the normalized event the collector sends to the server.
