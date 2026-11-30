@@ -64,16 +64,20 @@ func (e *UsageEvent) Validate() error {
 	}
 
 	for name, v := range map[string]int64{
-		"tokens.input":       e.Tokens.Input,
-		"tokens.output":      e.Tokens.Output,
-		"tokens.cache_read":  e.Tokens.CacheRead,
-		"tokens.cache_write": e.Tokens.CacheWrite,
-		"tokens.reasoning":   e.Tokens.Reasoning,
-		"requests":           e.Requests,
+		"tokens.input":          e.Tokens.Input,
+		"tokens.output":         e.Tokens.Output,
+		"tokens.cache_read":     e.Tokens.CacheRead,
+		"tokens.cache_write":    e.Tokens.CacheWrite,
+		"tokens.cache_write_1h": e.Tokens.CacheWrite1h,
+		"tokens.reasoning":      e.Tokens.Reasoning,
+		"requests":              e.Requests,
 	} {
 		if v < 0 {
 			return fieldErr(name, "must not be negative")
 		}
+	}
+	if e.Tokens.CacheWrite1h > e.Tokens.CacheWrite {
+		return fieldErr("tokens.cache_write_1h", "must not exceed tokens.cache_write")
 	}
 	if e.CostReportedUSD != nil && *e.CostReportedUSD < 0 {
 		return fieldErr("cost_reported_usd", "must not be negative")

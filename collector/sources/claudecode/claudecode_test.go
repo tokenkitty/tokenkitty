@@ -97,14 +97,14 @@ func TestExpectedEvents(t *testing.T) {
 	events := readAll(t, testSource(), fixtureEnv(fixtureRoot))
 	byMsg := map[string]event.UsageEvent{}
 	for _, e := range events {
-		for _, m := range []string{"A", "B", "C", "D"} {
+		for _, m := range []string{"A", "B", "C", "D", "E"} {
 			if e.EventID == event.LocalID(event.SourceClaudeCodeLocal, "msg_fixture_"+m, "req_fixture_"+m) {
 				byMsg[m] = e
 			}
 		}
 	}
-	if len(events) != 4 || len(byMsg) != 4 {
-		t.Fatalf("got %d events (%d known), want messages A-D once each", len(events), len(byMsg))
+	if len(events) != 5 || len(byMsg) != 5 {
+		t.Fatalf("got %d events (%d known), want messages A-E once each", len(events), len(byMsg))
 	}
 
 	ts := func(s string) time.Time { v, _ := time.Parse(time.RFC3339, s); return v }
@@ -112,24 +112,29 @@ func TestExpectedEvents(t *testing.T) {
 		msg     string
 		output  int64
 		reason  int64
+		write   int64
+		write1h int64
 		at      time.Time
 		session string
 		repo    string
 		model   string
 	}{
-		// three streamed lines: final counts, first timestamp
-		{"A", 150, 40, ts("2026-11-27T08:00:05Z"), "1b2c3d4e-0000-4000-8000-000000000001", "github.com/acme/api", "claude-opus-5-5"},
-		// copied into a forked session later: original session and time win
-		{"B", 80, 0, ts("2026-11-27T08:01:00Z"), "1b2c3d4e-0000-4000-8000-000000000001", "github.com/acme/api", "claude-sonnet-5"},
+		// three streamed lines: final counts, first timestamp; all cache writes 1h
+		{"A", 150, 40, 2000, 2000, ts("2026-11-27T08:00:05Z"), "1b2c3d4e-0000-4000-8000-000000000001", "github.com/acme/api", "claude-opus-5-5"},
+		// copied into a forked session later: original session and time win; 5m cache writes
+		{"B", 80, 0, 300, 0, ts("2026-11-27T08:01:00Z"), "1b2c3d4e-0000-4000-8000-000000000001", "github.com/acme/api", "claude-sonnet-5"},
 		// subagent file
-		{"C", 64, 0, ts("2026-11-27T08:00:20Z"), "1b2c3d4e-0000-4000-8000-000000000001", "github.com/acme/api", "claude-haiku-5-5"},
+		{"C", 64, 0, 0, 0, ts("2026-11-27T08:00:20Z"), "1b2c3d4e-0000-4000-8000-000000000001", "github.com/acme/api", "claude-haiku-5-5"},
 		// no git remote: hashed, model lowercased
-		{"D", 420, 100, ts("2026-11-27T08:32:00Z"), "1b2c3d4e-0000-4000-8000-000000000002", repo.LocalID("/home/dev/CANARY_PATH_scratch"), "claude-opus-5-5"},
+		{"D", 420, 100, 5000, 0, ts("2026-11-27T08:32:00Z"), "1b2c3d4e-0000-4000-8000-000000000002", repo.LocalID("/home/dev/CANARY_PATH_scratch"), "claude-opus-5-5"},
+		// 1h count above a total of zero (seen once in real logs): capped at the total
+		{"E", 0, 0, 0, 0, ts("2026-11-27T08:33:00Z"), "1b2c3d4e-0000-4000-8000-000000000002", repo.LocalID("/home/dev/CANARY_PATH_scratch"), "claude-opus-5-5"},
 	}
 	for _, tt := range tests {
 		t.Run(tt.msg, func(t *testing.T) {
 			e := byMsg[tt.msg]
-			if e.Tokens.Output != tt.output || e.Tokens.Reasoning != tt.reason || !e.OccurredAt.Equal(tt.at) ||
+			if e.Tokens.Output != tt.output || e.Tokens.Reasoning != tt.reason || e.Tokens.CacheWrite != tt.write ||
+				e.Tokens.CacheWrite1h != tt.write1h || !e.OccurredAt.Equal(tt.at) ||
 				e.SessionID != tt.session || e.Repo != tt.repo || e.Model != tt.model {
 				t.Errorf("got %+v", e)
 			}
