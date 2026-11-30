@@ -1,0 +1,94 @@
+[
+  {
+    "event_id": "86ed69ed0a19e4e378f2612c0f0822d3b4558415ce0cadd2d0539aa31c20e99f",
+    "source": "claude_code_local",
+    "tool": "claude_code",
+    "origin": "local",
+    "granularity": "turn",
+    "occurred_at": "2026-11-27T08:00:05Z",
+    "session_id": "1b2c3d4e-0000-4000-8000-000000000001",
+    "repo": "github.com/acme/api",
+    "model": "claude-opus-5-5",
+    "provider": "anthropic",
+    "tokens": {
+      "input": 3,
+      "output": 150,
+      "cache_read": 10000,
+      "cache_write": 2000,
+      "reasoning": 40
+    },
+    "requests": 1,
+    "billing_mode": "unknown",
+    "collector_version": "0.0.0-test",
+    "source_version": "2.1.247"
+  },
+  {
+    "event_id": "1c899937f955f8cb8363c092da7c51a555dd6bf510e2b564850419f9d8ff640b",
+    "source": "claude_code_local",
+    "tool": "claude_code",
+    "origin": "local",
+    "granularity": "turn",
+    "occurred_at": "2026-11-27T08:00:20Z",
+    "session_id": "1b2c3d4e-0000-4000-8000-000000000001",
+    "repo": "github.com/acme/api",
+    "model": "claude-haiku-5-5",
+    "provider": "anthropic",
+    "tokens": {
+      "input": 20,
+      "output": 64,
+      "cache_read": 4000,
+      "cache_write": 0,
+      "reasoning": 0
+    },
+    "requests": 1,
+    "billing_mode": "unknown",
+    "collector_version": "0.0.0-test",
+    "source_version": "2.1.247"
+  },
+  {
+    "event_id": "d5dbfa30a8897620e7e82af4b42414714d2e23a6395045924d02db9c75bd50e5",
+    "source": "claude_code_local",
+    "tool": "claude_code",
+    "origin": "local",
+    "granularity": "turn",
+    "occurred_at": "2026-11-27T08:01:00Z",
+    "session_id": "1b2c3d4e-0000-4000-8000-000000000001",
+    "repo": "github.com/acme/api",
+    "model": "claude-sonnet-5",
+    "provider": "anthropic",
+    "tokens": {
+      "input": 5,
+      "output": 80,
+      "cache_read": 12000,
+      "cache_write": 300,
+      "reasoning": 0
+    },
+    "requests": 1,
+    "billing_mode": "unknown",
+    "collector_version": "0.0.0-test",
+    "source_version": "2.1.247"
+  },
+  {
+    "event_id": "facc8e9f380d23b089f40cd4648c9684e50501d7db33721791348deb753156c4",
+    "source": "claude_code_local",
+    "tool": "claude_code",
+    "origin": "local",
+    "granularity": "turn",
+    "occurred_at": "2026-11-27T08:32:00Z",
+    "session_id": "1b2c3d4e-0000-4000-8000-000000000002",
+    "repo": "local/bf066771cd88",
+    "model": "claude-opus-5-5",
+    "provider": "anthropic",
+    "tokens": {
+      "input": 7,
+      "output": 420,
+      "cache_read": 0,
+      "cache_write": 5000,
+      "reasoning": 100
+    },
+    "requests": 1,
+    "billing_mode": "unknown",
+    "collector_version": "0.0.0-test",
+    "source_version": "2.1.250"
+  }
+]

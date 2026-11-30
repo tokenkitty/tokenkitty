@@ -79,7 +79,7 @@ tasks:
   fixtures:
     desc: Re-run parsers on fixtures and rewrite golden files (only when intended)
     cmds:
-      - go test ./collector/... -update
+      - go test ./collector/sources/... -run Golden -update
 
   web:install:
     dir: web
