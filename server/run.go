@@ -94,13 +94,15 @@ func serve(ctx context.Context, getenv func(string) string, logOut io.Writer) er
 			"stored", org.ReportingTZ, "env", cfg.ReportingTZ)
 	}
 
+	st := store.New(db, org.ID, pricing.Default())
 	srv := &http.Server{
 		Addr: cfg.ListenAddr,
 		Handler: api.NewHandler(api.Options{
 			Logger:  logger,
 			Ready:   func(ctx context.Context) error { return store.Ready(ctx, db) },
 			Web:     webui.FS(),
-			Devices: store.New(db, org.ID, pricing.Default()),
+			Devices: st,
+			Ingest:  st,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,

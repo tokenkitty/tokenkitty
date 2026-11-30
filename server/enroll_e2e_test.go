@@ -2,6 +2,7 @@ package server
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"io"
@@ -161,5 +162,59 @@ func TestParseLifetime(t *testing.T) {
 		if (err != nil) != tt.bad || got != tt.want {
 			t.Errorf("parseLifetime(%q) = %v, %v", tt.in, got, err)
 		}
+	}
+}
+
+// TestIngestEndToEnd enrolls a device, sends the Claude Code golden events
+// gzipped, and sends them again: the second send must change nothing.
+func TestIngestEndToEnd(t *testing.T) {
+	base, getenv := startServer(t)
+	out, status := adminRun(t, getenv, "create-enroll-code")
+	code := regexp.MustCompile(`ENR(-[0-9A-Z]{5}){4}`).FindString(out)
+	if status != 0 || code == "" {
+		t.Fatalf("create-enroll-code: %d %s", status, out)
+	}
+	httpStatus, res := enroll(t, base, code, "ingest@example.com")
+	if httpStatus != http.StatusCreated {
+		t.Fatalf("enroll: %d %v", httpStatus, res)
+	}
+
+	golden, err := os.ReadFile("../fixtures/claude_code/golden.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var events []json.RawMessage
+	if err := json.Unmarshal(golden, &events); err != nil {
+		t.Fatal(err)
+	}
+	body, _ := json.Marshal(map[string]any{"events": events})
+	var zipped bytes.Buffer
+	zw := gzip.NewWriter(&zipped)
+	_, _ = zw.Write(body)
+	_ = zw.Close()
+
+	send := func() map[string]any {
+		req, _ := http.NewRequest(http.MethodPost, base+"/api/v1/ingest/events", bytes.NewReader(zipped.Bytes()))
+		req.Header.Set("Authorization", "Bearer "+res["device_token"])
+		req.Header.Set("Content-Type", "application/json")
+		req.Header.Set("Content-Encoding", "gzip")
+		resp, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = resp.Body.Close() }()
+		var out map[string]any
+		_ = json.NewDecoder(resp.Body).Decode(&out)
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("ingest: %d %v", resp.StatusCode, out)
+		}
+		return out
+	}
+	n := float64(len(events))
+	if got := send(); got["accepted"] != n || got["duplicates"] != 0.0 {
+		t.Errorf("first send: %v, want %v accepted", got, n)
+	}
+	if got := send(); got["accepted"] != 0.0 || got["duplicates"] != n {
+		t.Errorf("second send: %v, want %v duplicates", got, n)
 	}
 }
