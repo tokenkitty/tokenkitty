@@ -1,0 +1,6 @@
+.git
+**/node_modules
+server/webui/dist
+bin
+tmp
+.task
