@@ -1,0 +1,24 @@
+# Postgres for local development and tests (task dev, task test:db).
+# Not for production: fixed password, port published on localhost.
+name: tokenkitty-dev
+
+services:
+  postgres:
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    environment:
+      POSTGRES_USER: tokenkitty
+      POSTGRES_PASSWORD: tokenkitty-dev
+      POSTGRES_DB: tokenkitty
+    ports:
+      - "127.0.0.1:55432:5432"
+    volumes:
+      - devdata:/var/lib/postgresql/data
+      - ./dev-init.sql:/docker-entrypoint-initdb.d/dev-init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tokenkitty -d tokenkitty"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+volumes:
+  devdata:

@@ -4,6 +4,9 @@ vars:
   VERSION:
     sh: git describe --tags --always --dirty 2>/dev/null || echo dev
   LDFLAGS: -s -w -X github.com/tokenkitty/tokenkitty/internal/buildinfo.Version={{.VERSION}}
+  DEV_COMPOSE: deploy/compose.dev.yml
+  DEV_DATABASE_URL: postgres://tokenkitty:tokenkitty-dev@localhost:55432/tokenkitty?sslmode=disable
+  TEST_DATABASE_URL: postgres://tokenkitty:tokenkitty-dev@localhost:55432/tokenkitty_test?sslmode=disable
 
 env:
   CGO_ENABLED: "0"
@@ -20,11 +23,36 @@ tasks:
       - go run ./tools/doctor
 
   dev:
-    desc: Run the web dev server (server live reload arrives with the server skeleton)
+    desc: Run Postgres, the server with live reload and the web dev server
+    deps: [dev:server, dev:web]
+
+  dev:db:
+    desc: Start the development Postgres (localhost:55432)
+    cmds:
+      - docker compose -f {{.DEV_COMPOSE}} up -d --wait
+
+  dev:server:
+    deps: [dev:db]
+    env:
+      DATABASE_URL: "{{.DEV_DATABASE_URL}}"
+      TOKENKITTY_LOG_LEVEL: debug
+    cmds:
+      - >-
+        air --tmp_dir tmp
+        --build.cmd "go build -o tmp/tokenkitty-server{{exeExt}} ./cmd/tokenkitty-server"
+        --build.entrypoint "tmp/tokenkitty-server{{exeExt}}"
+        --build.exclude_dir "web,tmp,bin,fixtures,deploy,.task,.git"
+
+  dev:web:
     deps: [web:install]
     dir: web
     cmds:
       - npm run dev
+
+  dev:down:
+    desc: Stop the development Postgres (data is kept)
+    cmds:
+      - docker compose -f {{.DEV_COMPOSE}} down
 
   test:
     desc: Run all Go and web tests
@@ -35,6 +63,14 @@ tasks:
   test:go:
     cmds:
       - go test ./...
+
+  test:db:
+    desc: Run the Go tests including those that need Postgres (wipes the test database)
+    deps: [dev:db]
+    env:
+      TOKENKITTY_TEST_DATABASE_URL: "{{.TEST_DATABASE_URL}}"
+    cmds:
+      - go test -p 1 -count=1 ./...
 
   test:web:
     deps: [web:install]
@@ -74,7 +110,17 @@ tasks:
   build:go:
     cmds:
       - go build -trimpath -ldflags "{{.LDFLAGS}}" -o bin/tokenkitty{{exeExt}} ./cmd/tokenkitty
-      - go build -trimpath -ldflags "{{.LDFLAGS}}" -o bin/tokenkitty-server{{exeExt}} ./cmd/tokenkitty-server
+      - go build -trimpath -tags embedweb -ldflags "{{.LDFLAGS}}" -o bin/tokenkitty-server{{exeExt}} ./cmd/tokenkitty-server
+
+  up:
+    desc: Build and start the self-hosted stack from deploy/ (needs deploy/.env)
+    cmds:
+      - docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build --wait
+
+  down:
+    desc: Stop the self-hosted stack (data is kept)
+    cmds:
+      - docker compose -f deploy/docker-compose.yml --env-file deploy/.env down
 
   fixtures:
     desc: Re-run parsers on fixtures and rewrite golden files (only when intended)

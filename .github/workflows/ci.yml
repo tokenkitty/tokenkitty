@@ -29,7 +29,7 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: stable
-          cache-dependency-path: go.mod
+          cache-dependency-path: go.sum
 
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
@@ -61,6 +61,61 @@ jobs:
       - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: stable
-          cache-dependency-path: go.mod
+          cache-dependency-path: go.sum
 
       - run: go run golang.org/x/vuln/cmd/govulncheck@v1.10.0 ./...
+
+  db:
+    name: db (postgres)
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+        env:
+          POSTGRES_USER: tokenkitty
+          POSTGRES_PASSWORD: tokenkitty-ci
+          POSTGRES_DB: tokenkitty_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U tokenkitty -d tokenkitty_test"
+          --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      TOKENKITTY_TEST_DATABASE_URL: postgres://tokenkitty:tokenkitty-ci@localhost:5432/tokenkitty_test?sslmode=disable
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: stable
+          cache-dependency-path: go.sum
+
+      - run: go test -p 1 -count=1 ./...
+
+  compose:
+    name: compose (self-host)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Start the stack
+        run: |
+          sed "s/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" deploy/.env.example > deploy/.env
+          docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build --wait --wait-timeout 300
+
+      - name: Check the server is ready and serves the dashboard
+        run: |
+          curl --fail --silent --show-error http://127.0.0.1:8080/readyz
+          curl --fail --silent --show-error http://127.0.0.1:8080/ | grep -q '<div id="root">'
+
+      - name: Show logs
+        if: always()
+        run: docker compose -f deploy/docker-compose.yml --env-file deploy/.env logs --no-color
+
+      - name: Stop the stack
+        if: always()
+        run: docker compose -f deploy/docker-compose.yml --env-file deploy/.env down --volumes

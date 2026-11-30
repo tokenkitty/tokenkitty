@@ -1,0 +1,51 @@
+# Self-hosted Tokenkitty: the server (with the dashboard built in) and Postgres.
+#
+#   cp deploy/.env.example deploy/.env    # then set POSTGRES_PASSWORD
+#   docker compose -f deploy/docker-compose.yml up -d --build
+#
+# The server listens on 127.0.0.1:8080 by default. Put it behind a reverse
+# proxy with HTTPS before exposing it to other machines.
+
+name: tokenkitty
+
+services:
+  postgres:
+    image: postgres:16-alpine@sha256:f2f98726820d0342055351c6e9d36e705f5bfffb3dd53ff556325114b08afb6d
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: tokenkitty
+      POSTGRES_DB: tokenkitty
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/.env}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tokenkitty -d tokenkitty"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  server:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    image: tokenkitty-server:local
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgres://tokenkitty:${POSTGRES_PASSWORD}@postgres:5432/tokenkitty?sslmode=disable
+      TOKENKITTY_ORG_NAME: ${TOKENKITTY_ORG_NAME:-Tokenkitty}
+      TOKENKITTY_REPORTING_TZ: ${TOKENKITTY_REPORTING_TZ:-UTC}
+      TOKENKITTY_LOG_LEVEL: ${TOKENKITTY_LOG_LEVEL:-info}
+    ports:
+      - "${TOKENKITTY_BIND:-127.0.0.1}:${TOKENKITTY_PORT:-8080}:8080"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "/tokenkitty-server", "healthcheck"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 10s
+
+volumes:
+  pgdata:

@@ -1,0 +1,65 @@
+package config
+
+import (
+	"log/slog"
+	"strings"
+	"testing"
+)
+
+func env(m map[string]string) func(string) string {
+	return func(k string) string { return m[k] }
+}
+
+func TestLoadDefaults(t *testing.T) {
+	c, err := Load(env(map[string]string{"DATABASE_URL": "postgres://db/tk"}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.ListenAddr != ":8080" || c.OrgName != "Tokenkitty" || c.ReportingTZ != "UTC" || c.LogLevel != slog.LevelInfo {
+		t.Errorf("defaults = %+v", c)
+	}
+}
+
+func TestLoadValues(t *testing.T) {
+	c, err := Load(env(map[string]string{
+		"DATABASE_URL":            "postgres://db/tk",
+		"TOKENKITTY_LISTEN_ADDR":  "127.0.0.1:9000",
+		"TOKENKITTY_ORG_NAME":     "Acme",
+		"TOKENKITTY_REPORTING_TZ": "Africa/Addis_Ababa",
+		"TOKENKITTY_LOG_LEVEL":    "debug",
+	}))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.ListenAddr != "127.0.0.1:9000" || c.OrgName != "Acme" || c.ReportingTZ != "Africa/Addis_Ababa" || c.LogLevel != slog.LevelDebug {
+		t.Errorf("config = %+v", c)
+	}
+}
+
+func TestLoadErrors(t *testing.T) {
+	tests := []struct {
+		name string
+		env  map[string]string
+		want []string
+	}{
+		{"missing database", map[string]string{}, []string{"DATABASE_URL"}},
+		{"bad zone", map[string]string{"DATABASE_URL": "x", "TOKENKITTY_REPORTING_TZ": "Mars/Olympus"}, []string{"TOKENKITTY_REPORTING_TZ"}},
+		{"local zone", map[string]string{"DATABASE_URL": "x", "TOKENKITTY_REPORTING_TZ": "Local"}, []string{"TOKENKITTY_REPORTING_TZ"}},
+		{"bad level", map[string]string{"DATABASE_URL": "x", "TOKENKITTY_LOG_LEVEL": "loud"}, []string{"TOKENKITTY_LOG_LEVEL"}},
+		{"long org name", map[string]string{"DATABASE_URL": "x", "TOKENKITTY_ORG_NAME": strings.Repeat("a", 201)}, []string{"TOKENKITTY_ORG_NAME"}},
+		{"several at once", map[string]string{"TOKENKITTY_LOG_LEVEL": "loud"}, []string{"DATABASE_URL", "TOKENKITTY_LOG_LEVEL"}},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := Load(env(tt.env))
+			if err == nil {
+				t.Fatal("Load accepted bad config")
+			}
+			for _, w := range tt.want {
+				if !strings.Contains(err.Error(), w) {
+					t.Errorf("error %q does not mention %s", err, w)
+				}
+			}
+		})
+	}
+}

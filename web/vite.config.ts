@@ -4,6 +4,11 @@ import { defineConfig } from "vitest/config";
 
 export default defineConfig({
   plugins: [react(), tailwindcss()],
+  // built into the Go package that embeds it in the server binary
+  build: {
+    outDir: "../server/webui/dist",
+    emptyOutDir: true,
+  },
   test: {
     environment: "node",
   },

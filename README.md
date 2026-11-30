@@ -12,7 +12,7 @@ Your team runs Claude Code, Codex, Cursor and Copilot: four bills, four dashboar
 
 ## Try it
 
-With [Go](https://go.dev/dl/) 1.23 or newer installed:
+With [Go](https://go.dev/dl/) 1.25 or newer installed:
 
 ```sh
 go run github.com/tokenkitty/tokenkitty/cmd/tokenkitty@latest local --since 7d
