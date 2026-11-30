@@ -13,7 +13,7 @@ Thanks for helping. This guide covers setup, the rules every change follows, and
 | Tool | Version | Windows install |
 |---|---|---|
 | Git | any recent | `winget install Git.Git` |
-| Go | 1.23+ (CI uses latest stable) | `winget install GoLang.Go` |
+| Go | 1.25+ (CI uses latest stable) | `winget install GoLang.Go` |
 | Node | 22+ (24 LTS recommended) | `winget install OpenJS.NodeJS.LTS` |
 | Task | 3.54.0 | `winget install Task.Task` |
 | Docker Desktop | any recent | `winget install Docker.DockerDesktop` |

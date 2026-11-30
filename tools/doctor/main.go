@@ -21,7 +21,7 @@ type tool struct {
 
 var tools = []tool{
 	{name: "git", args: []string{"--version"}, install: "winget install Git.Git"},
-	{name: "go", args: []string{"version"}, min: [2]int{1, 23}, install: "winget install GoLang.Go"},
+	{name: "go", args: []string{"version"}, min: [2]int{1, 25}, install: "winget install GoLang.Go"},
 	{name: "node", args: []string{"--version"}, min: [2]int{22, 0}, install: "winget install OpenJS.NodeJS.LTS"},
 	{name: "npm", args: []string{"--version"}, install: "comes with Node"},
 	{name: "task", args: []string{"--version"}, min: [2]int{3, 0}, install: "winget install Task.Task"},
