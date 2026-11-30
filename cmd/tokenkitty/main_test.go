@@ -23,10 +23,12 @@ func testDeps(stdout, stderr *bytes.Buffer) deps {
 				return ""
 			},
 		},
-		now:    func() time.Time { return time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC) },
-		loc:    time.UTC,
-		stdout: stdout,
-		stderr: stderr,
+		now:       func() time.Time { return time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC) },
+		loc:       time.UTC,
+		configDir: filepath.Join(root, "no-config"),
+		hostname:  func() (string, error) { return "Dev-Laptop", nil },
+		stdout:    stdout,
+		stderr:    stderr,
 	}
 }
 

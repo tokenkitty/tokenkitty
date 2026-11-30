@@ -23,16 +23,20 @@ const usage = `tokenkitty reads the usage that AI coding agents record on this m
 
 Usage:
   tokenkitty local [--since 7d] [--pricing file]   print a usage and cost report, offline
+  tokenkitty enroll --server URL --code CODE --email EMAIL
+                                                    connect this machine to a Tokenkitty server
   tokenkitty version                                print the version
 `
 
 // deps are the parts of the outside world a command may use, so tests can replace them.
 type deps struct {
-	env    sources.Env
-	now    func() time.Time
-	loc    *time.Location
-	stdout io.Writer
-	stderr io.Writer
+	env       sources.Env
+	now       func() time.Time
+	loc       *time.Location
+	configDir string                 // os.UserConfigDir()
+	hostname  func() (string, error) // os.Hostname
+	stdout    io.Writer
+	stderr    io.Writer
 }
 
 func main() {
@@ -41,12 +45,19 @@ func main() {
 		fmt.Fprintln(os.Stderr, "tokenkitty: cannot find the home directory:", err)
 		os.Exit(1)
 	}
+	configDir, err := os.UserConfigDir()
+	if err != nil {
+		fmt.Fprintln(os.Stderr, "tokenkitty: cannot find the config directory:", err)
+		os.Exit(1)
+	}
 	d := deps{
-		env:    sources.Env{Home: home, Getenv: os.Getenv},
-		now:    time.Now,
-		loc:    time.Local,
-		stdout: os.Stdout,
-		stderr: os.Stderr,
+		env:       sources.Env{Home: home, Getenv: os.Getenv},
+		now:       time.Now,
+		loc:       time.Local,
+		configDir: configDir,
+		hostname:  os.Hostname,
+		stdout:    os.Stdout,
+		stderr:    os.Stderr,
 	}
 	os.Exit(run(context.Background(), os.Args[1:], d))
 }
@@ -66,6 +77,15 @@ func run(ctx context.Context, args []string, d deps) int {
 				return 0
 			}
 			fmt.Fprintln(d.stderr, "tokenkitty local:", err)
+			return 1
+		}
+		return 0
+	case "enroll":
+		if err := runEnroll(ctx, args[1:], d); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				return 0
+			}
+			fmt.Fprintln(d.stderr, "tokenkitty enroll:", err)
 			return 1
 		}
 		return 0

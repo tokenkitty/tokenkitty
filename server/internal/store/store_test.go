@@ -60,7 +60,7 @@ func TestMigrations(t *testing.T) {
 	db, url := testDB(t)
 	ctx := context.Background()
 
-	want := []string{"actors", "alert_events", "audit_log", "budgets", "devices", "importer_state", "orgs", "people",
+	want := []string{"actors", "alert_events", "audit_log", "budgets", "devices", "enrollment_codes", "importer_state", "orgs", "people",
 		"price_overrides", "pull_requests", "sessions", "teams", "usage_daily", "usage_events", "users"}
 	if got := tables(t, db); !slices.Equal(got, want) {
 		t.Fatalf("tables = %v\nwant %v", got, want)

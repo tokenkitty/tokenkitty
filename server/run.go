@@ -22,6 +22,7 @@ const usage = `tokenkitty-server runs the Tokenkitty server.
 Usage:
   tokenkitty-server [serve]     run the server (configured with environment variables)
   tokenkitty-server healthcheck exit 0 if the local server is ready (for container health checks)
+  tokenkitty-server admin ...   manage enrollment codes and devices (see: admin help)
   tokenkitty-server version     print the version
 `
 
@@ -45,6 +46,8 @@ func Run(ctx context.Context, args []string, getenv func(string) string, stdout,
 			return 1
 		}
 		return 0
+	case "admin":
+		return admin(ctx, args[1:], getenv, stdout, stderr)
 	case "version", "--version":
 		fmt.Fprintln(stdout, buildinfo.String("tokenkitty-server"))
 		return 0
@@ -93,9 +96,10 @@ func serve(ctx context.Context, getenv func(string) string, logOut io.Writer) er
 	srv := &http.Server{
 		Addr: cfg.ListenAddr,
 		Handler: api.NewHandler(api.Options{
-			Logger: logger,
-			Ready:  func(ctx context.Context) error { return store.Ready(ctx, db) },
-			Web:    webui.FS(),
+			Logger:  logger,
+			Ready:   func(ctx context.Context) error { return store.Ready(ctx, db) },
+			Web:     webui.FS(),
+			Devices: store.New(db, org.ID),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,
