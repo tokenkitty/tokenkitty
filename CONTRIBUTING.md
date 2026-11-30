@@ -28,12 +28,17 @@ Then:
 
 ```sh
 task doctor   # checks every tool above
-task dev      # web dev server (postgres and server live reload come later)
-task test     # all Go and web tests
+task dev      # Postgres in Docker, the server with live reload, and the web dev server
+task test     # all Go and web tests (database tests are skipped)
+task test:db  # the Go tests including those that need Postgres (starts it in Docker)
 task lint     # golangci-lint, eslint, tsc
+task build    # bin/tokenkitty and bin/tokenkitty-server with the dashboard built in
+task up       # the self-hosted stack from deploy/ (copy deploy/.env.example to deploy/.env first)
 ```
 
-The same commands work on Windows, macOS and Linux.
+The same commands work on Windows, macOS and Linux. If you prefer `make`, `make <target>` runs the Task target of the same name.
+
+`task test:db` and `task dev` use a development Postgres on `localhost:55432` (`deploy/compose.dev.yml`). The tests wipe its `tokenkitty_test` database on every run.
 
 ## Rules for every change
 
