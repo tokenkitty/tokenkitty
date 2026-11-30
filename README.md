@@ -15,7 +15,7 @@ Your team runs Claude Code, Codex, Cursor and Copilot: four bills, four dashboar
 With [Go](https://go.dev/dl/) 1.25 or newer installed:
 
 ```sh
-go run github.com/tokenkitty/tokenkitty/cmd/tokenkitty@latest local --since 7d
+go run github.com/tokenkitty/tokenkitty/cmd/tokenkitty@main local --since 7d
 ```
 
 It reads Claude Code's local logs and prints your usage by day, model and repo, with an estimated cost at API list prices. It runs offline and sends nothing anywhere. Use `--since 30d`, `--since 24h` or `--since 2026-11-01` for other periods, and `--pricing my-prices.yaml` to use your own price table.
