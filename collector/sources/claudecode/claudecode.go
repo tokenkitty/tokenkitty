@@ -212,6 +212,9 @@ func (s *Source) parse(line []byte, resolve func(string) string) (event.UsageEve
 	return e, true
 }
 
+// Dedupe merges events that share an event_id; see the package-level Dedupe.
+func (s *Source) Dedupe(events []event.UsageEvent) []event.UsageEvent { return Dedupe(events) }
+
 // Dedupe merges events that share an event_id, keeping first-seen order.
 //
 // Claude Code writes one line per content block of a response, and a forked

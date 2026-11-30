@@ -33,4 +33,8 @@ type Source interface {
 	// Read returns the events in path after cursor, and the cursor to use next time.
 	// It reads only complete lines and never returns content fields.
 	Read(ctx context.Context, path string, cursor Cursor) ([]event.UsageEvent, Cursor, error)
+
+	// Dedupe merges events that share an event_id, such as copies of one turn
+	// found in several files, using the source's own rules.
+	Dedupe(events []event.UsageEvent) []event.UsageEvent
 }
