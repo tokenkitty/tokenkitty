@@ -8,7 +8,17 @@
 
 Your team runs Claude Code, Codex, Cursor and Copilot: four bills, four dashboards. Tokenkitty shows who, which repo and which model is spending, and the cost per merged PR, in one place you host yourself.
 
-> **Status: pre-alpha.** Nothing is usable yet. Watch the repo or join the discussions to follow along.
+> **Status: pre-alpha.** The server and dashboard don't exist yet. You can already try the offline report for Claude Code.
+
+## Try it
+
+With [Go](https://go.dev/dl/) 1.23 or newer installed:
+
+```sh
+go run github.com/tokenkitty/tokenkitty/cmd/tokenkitty@latest local --since 7d
+```
+
+It reads Claude Code's local logs and prints your usage by day, model and repo, with an estimated cost at API list prices. It runs offline and sends nothing anywhere. Use `--since 30d`, `--since 24h` or `--since 2026-11-01` for other periods, and `--pricing my-prices.yaml` to use your own price table.
 
 ## How it works
 

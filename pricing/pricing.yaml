@@ -1,0 +1,53 @@
+# Model prices used to estimate cost, in USD per million tokens (MTok).
+#
+# Rules:
+# - Copy prices only from the vendor's official pricing page. Record the page
+#   and the date you checked it. Never guess a price.
+# - Prices are quoted strings with at most 6 decimals, so no float ever touches money.
+# - A model may list several price entries. An entry without effective_from
+#   applies from the beginning; add a dated entry when a price changes.
+# - Model IDs are the vendor's base IDs. Lookups lowercase the model and strip
+#   date suffixes such as -20251001, so dated IDs match their base ID.
+# - long_context gives the prices for requests whose prompt (input + cache read
+#   + cache write tokens) is above threshold_tokens.
+#
+# Estimates use first-party API list prices. They are not a bill: subscription
+# plans, batch and fast mode, regional pricing and negotiated discounts differ.
+
+snapshot: "2026-11-30"
+
+sources:
+  anthropic: https://platform.claude.com/docs/en/about-claude/pricing
+
+models:
+  # --- Anthropic (checked 2026-11-30) ---
+  - {model: claude-fable-5-2, provider: anthropic, prices: [{input: "8", output: "40", cache_write_5m: "10", cache_write_1h: "16", cache_read: "0.20"}]}
+  - {model: claude-mythos-5-2, provider: anthropic, prices: [{input: "8", output: "40", cache_write_5m: "10", cache_write_1h: "16", cache_read: "0.20"}]}
+  - {model: claude-fable-5-1, provider: anthropic, prices: [{input: "10", output: "50", cache_write_5m: "12.50", cache_write_1h: "20", cache_read: "0.25"}]}
+  - {model: claude-mythos-5-1, provider: anthropic, prices: [{input: "10", output: "50", cache_write_5m: "12.50", cache_write_1h: "20", cache_read: "0.25"}]}
+  - {model: claude-fable-5, provider: anthropic, prices: [{input: "10", output: "50", cache_write_5m: "12.50", cache_write_1h: "20", cache_read: "1"}]}
+  - {model: claude-mythos-5, provider: anthropic, prices: [{input: "10", output: "50", cache_write_5m: "12.50", cache_write_1h: "20", cache_read: "1"}]}
+  - {model: claude-opus-5-5, provider: anthropic, prices: [{input: "4", output: "20", cache_write_5m: "5", cache_write_1h: "8", cache_read: "0.20"}]}
+  - {model: claude-opus-5, provider: anthropic, prices: [{input: "5", output: "25", cache_write_5m: "6.25", cache_write_1h: "10", cache_read: "0.50"}]}
+  - {model: claude-opus-4-8, provider: anthropic, prices: [{input: "5", output: "25", cache_write_5m: "6.25", cache_write_1h: "10", cache_read: "0.50"}]}
+  - {model: claude-opus-4-7, provider: anthropic, prices: [{input: "5", output: "25", cache_write_5m: "6.25", cache_write_1h: "10", cache_read: "0.50"}]}
+  - {model: claude-opus-4-6, provider: anthropic, prices: [{input: "5", output: "25", cache_write_5m: "6.25", cache_write_1h: "10", cache_read: "0.50"}]}
+  - {model: claude-opus-4-5, provider: anthropic, prices: [{input: "5", output: "25", cache_write_5m: "6.25", cache_write_1h: "10", cache_read: "0.50"}]}
+  - {model: claude-opus-4-1, provider: anthropic, prices: [{input: "15", output: "75", cache_write_5m: "18.75", cache_write_1h: "30", cache_read: "1.50"}]}
+  - {model: claude-opus-4, provider: anthropic, prices: [{input: "15", output: "75", cache_write_5m: "18.75", cache_write_1h: "30", cache_read: "1.50"}]}
+  - {model: claude-sonnet-5-5, provider: anthropic, prices: [{input: "2", output: "10", cache_write_5m: "2.50", cache_write_1h: "4", cache_read: "0.10"}]}
+  # Sonnet 5's $2/$10 launch price became its standard price; it never changed.
+  - {model: claude-sonnet-5, provider: anthropic, prices: [{input: "2", output: "10", cache_write_5m: "2.50", cache_write_1h: "4", cache_read: "0.20"}]}
+  - {model: claude-sonnet-4-6, provider: anthropic, prices: [{input: "3", output: "15", cache_write_5m: "3.75", cache_write_1h: "6", cache_read: "0.30"}]}
+  - {model: claude-sonnet-4-5, provider: anthropic, prices: [{input: "3", output: "15", cache_write_5m: "3.75", cache_write_1h: "6", cache_read: "0.30"}]}
+  - {model: claude-sonnet-4, provider: anthropic, prices: [{input: "3", output: "15", cache_write_5m: "3.75", cache_write_1h: "6", cache_read: "0.30"}]}
+  - model: claude-haiku-5-5
+    provider: anthropic
+    prices:
+      - input: "0.10"
+        output: "0.50"
+        cache_write_5m: "0.125"
+        cache_write_1h: "0.20"
+        cache_read: "0.01"
+        long_context: {threshold_tokens: 100000, input: "0.50", output: "2.50", cache_write_5m: "0.625", cache_write_1h: "1", cache_read: "0.05"}
+  - {model: claude-haiku-4-5, provider: anthropic, prices: [{input: "1", output: "5", cache_write_5m: "1.25", cache_write_1h: "2", cache_read: "0.10"}]}
