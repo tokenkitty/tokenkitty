@@ -2,22 +2,18 @@
 package main
 
 import (
-	"flag"
-	"fmt"
+	"context"
 	"os"
+	"os/signal"
+	"syscall"
 
-	"github.com/tokenkitty/tokenkitty/internal/buildinfo"
+	"github.com/tokenkitty/tokenkitty/server"
 )
 
 func main() {
-	version := flag.Bool("version", false, "print the version and exit")
-	flag.Parse()
-
-	if *version {
-		fmt.Println(buildinfo.String("tokenkitty-server"))
-		return
-	}
-
-	fmt.Fprintln(os.Stderr, "tokenkitty-server: not implemented yet; see --version")
-	os.Exit(2)
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	defer stop()
+	code := server.Run(ctx, os.Args[1:], os.Getenv, os.Stdout, os.Stderr)
+	stop()
+	os.Exit(code)
 }
