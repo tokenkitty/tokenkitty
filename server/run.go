@@ -14,7 +14,7 @@ import (
 	"github.com/tokenkitty/tokenkitty/server/internal/api"
 	"github.com/tokenkitty/tokenkitty/server/internal/config"
 	"github.com/tokenkitty/tokenkitty/server/internal/store"
-	"github.com/tokenkitty/tokenkitty/web"
+	"github.com/tokenkitty/tokenkitty/server/webui"
 )
 
 const usage = `tokenkitty-server runs the Tokenkitty server.
@@ -95,7 +95,7 @@ func serve(ctx context.Context, getenv func(string) string, logOut io.Writer) er
 		Handler: api.NewHandler(api.Options{
 			Logger: logger,
 			Ready:  func(ctx context.Context) error { return store.Ready(ctx, db) },
-			Web:    web.FS(),
+			Web:    webui.FS(),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,

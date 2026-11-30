@@ -1,9 +1,10 @@
 //go:build !embedweb
 
-// Package web embeds the built dashboard (web/dist) into the server binary.
+// Package webui embeds the built dashboard into the server binary. Vite builds
+// it from web/ into server/webui/dist.
 // Without the embedweb build tag there is nothing to embed, so tests and
 // tools build without running the web build first.
-package web
+package webui
 
 import "io/fs"
 

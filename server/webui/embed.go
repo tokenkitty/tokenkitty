@@ -1,8 +1,9 @@
 //go:build embedweb
 
-// Package web embeds the built dashboard (web/dist) into the server binary.
+// Package webui embeds the built dashboard into the server binary. Vite builds
+// it from web/ into server/webui/dist.
 // Build with `-tags embedweb` after `npm run build`; `task build` does both.
-package web
+package webui
 
 import (
 	"embed"
