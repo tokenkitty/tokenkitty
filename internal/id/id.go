@@ -43,12 +43,11 @@ func newV7(now time.Time) [16]byte {
 	s := seq
 	mu.Unlock()
 
-	// 48-bit big-endian millisecond timestamp
-	u[0], u[1], u[2] = byte(ms>>40), byte(ms>>32), byte(ms>>24)
-	u[3], u[4], u[5] = byte(ms>>16), byte(ms>>8), byte(ms)
-	// version 7 and the 12-bit sequence
-	u[6] = 0x70 | byte(s>>8)&0x0f
-	u[7] = byte(s)
+	// 48-bit big-endian millisecond timestamp, then version 7 and the 12-bit sequence
+	var ts [8]byte
+	binary.BigEndian.PutUint64(ts[:], uint64(ms)) // #nosec G115 -- Unix milliseconds are positive
+	copy(u[0:6], ts[2:8])
+	binary.BigEndian.PutUint16(u[6:8], 0x7000|s&0x0fff)
 	// RFC 9562 variant
 	u[8] = u[8]&0x3f | 0x80
 	return u
