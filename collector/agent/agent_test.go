@@ -5,6 +5,7 @@ import (
 	"compress/gzip"
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -222,7 +223,7 @@ func TestRevokedKeepsQueue(t *testing.T) {
 	ctx := context.Background()
 	fake.revoked = true
 	_, _ = a.Scan(ctx, time.Time{})
-	if _, err := a.Sync(ctx, true); err != ErrRevoked {
+	if _, err := a.Sync(ctx, true); !errors.Is(err, ErrRevoked) {
 		t.Fatalf("err = %v, want ErrRevoked", err)
 	}
 	if _, queued, _, _ := a.State.Status(ctx); queued != fixtureEvents+1 {

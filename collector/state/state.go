@@ -222,7 +222,7 @@ func (s *DB) Remove(ctx context.Context, ids []int64) error {
 	for i, id := range ids {
 		args[i], marks[i] = id, "?"
 	}
-	_, err := s.db.ExecContext(ctx, `DELETE FROM outbox WHERE id IN (`+strings.Join(marks, ",")+`)`, args...)
+	_, err := s.db.ExecContext(ctx, `DELETE FROM outbox WHERE id IN (`+strings.Join(marks, ",")+`)`, args...) // #nosec G202 -- only "?" placeholders are joined
 	return err
 }
 
