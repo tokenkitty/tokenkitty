@@ -11,6 +11,7 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 
 	"github.com/tokenkitty/tokenkitty/internal/id"
+	"github.com/tokenkitty/tokenkitty/pricing"
 )
 
 // ErrInvalidCode means an enrollment code is unknown, revoked, expired or used
@@ -22,14 +23,15 @@ var ErrNotFound = errors.New("not found")
 
 // Store runs queries for one organization.
 type Store struct {
-	db    *pgxpool.Pool
-	orgID string
-	now   func() time.Time
+	db     *pgxpool.Pool
+	orgID  string
+	prices *pricing.Table
+	now    func() time.Time
 }
 
-// New returns a Store for the organization orgID.
-func New(db *pgxpool.Pool, orgID string) *Store {
-	return &Store{db: db, orgID: orgID, now: time.Now}
+// New returns a Store for the organization orgID that estimates costs with prices.
+func New(db *pgxpool.Pool, orgID string, prices *pricing.Table) *Store {
+	return &Store{db: db, orgID: orgID, prices: prices, now: time.Now}
 }
 
 // EnrollCode describes an enrollment code. The code itself is never stored.

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/tokenkitty/tokenkitty/internal/buildinfo"
+	"github.com/tokenkitty/tokenkitty/pricing"
 	"github.com/tokenkitty/tokenkitty/server/internal/api"
 	"github.com/tokenkitty/tokenkitty/server/internal/config"
 	"github.com/tokenkitty/tokenkitty/server/internal/store"
@@ -99,7 +100,7 @@ func serve(ctx context.Context, getenv func(string) string, logOut io.Writer) er
 			Logger:  logger,
 			Ready:   func(ctx context.Context) error { return store.Ready(ctx, db) },
 			Web:     webui.FS(),
-			Devices: store.New(db, org.ID),
+			Devices: store.New(db, org.ID, pricing.Default()),
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,

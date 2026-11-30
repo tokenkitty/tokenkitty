@@ -11,6 +11,7 @@ import (
 	"text/tabwriter"
 	"time"
 
+	"github.com/tokenkitty/tokenkitty/pricing"
 	"github.com/tokenkitty/tokenkitty/server/internal/auth"
 	"github.com/tokenkitty/tokenkitty/server/internal/config"
 	"github.com/tokenkitty/tokenkitty/server/internal/store"
@@ -78,7 +79,7 @@ func openStore(ctx context.Context, getenv func(string) string) (*store.Store, f
 		db.Close()
 		return nil, nil, err
 	}
-	return store.New(db, org.ID), db.Close, nil
+	return store.New(db, org.ID, pricing.Default()), db.Close, nil
 }
 
 func createEnrollCode(ctx context.Context, s *store.Store, args []string, out io.Writer) error {
