@@ -6,6 +6,8 @@ import (
 	"sync"
 	"testing"
 	"time"
+
+	"github.com/tokenkitty/tokenkitty/pricing"
 )
 
 func newTestStore(t *testing.T) (*Store, *time.Time) {
@@ -16,7 +18,7 @@ func newTestStore(t *testing.T) (*Store, *time.Time) {
 		t.Fatal(err)
 	}
 	clock := time.Date(2026, 11, 30, 12, 0, 0, 0, time.UTC)
-	s := New(db, org.ID)
+	s := New(db, org.ID, pricing.Default())
 	s.now = func() time.Time { return clock }
 	return s, &clock
 }

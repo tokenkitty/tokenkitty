@@ -1,0 +1,396 @@
+package store
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strconv"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+
+	"github.com/tokenkitty/tokenkitty/pkg/event"
+)
+
+// IngestResult counts what happened to a batch.
+type IngestResult struct {
+	Accepted   int // new events, or events whose values changed
+	Duplicates int // events already stored with the same values
+}
+
+// row is one usage_events row: the event, who it belongs to, and our estimate.
+type row struct {
+	ev        event.UsageEvent
+	deviceID  string // "" for api events
+	actorID   string
+	estimated *event.Money // nil when the model has no price
+	pricing   string
+}
+
+// Ingest stores events sent by device d and updates the daily rollup and
+// sessions in the same transaction. Events are upserted on event_id: sending
+// the same events again changes nothing, and a changed event replaces its old
+// contribution to the rollups.
+//
+// When an event arrives again (a resumed or forked session, or a later read
+// of a streaming response), identity fields (time, session, repo, device,
+// actor) come from the earliest copy and token counts from the most complete
+// copy, the one with the most output tokens.
+func (s *Store) Ingest(ctx context.Context, d Device, events []event.UsageEvent) (IngestResult, error) {
+	var res IngestResult
+	if len(events) == 0 {
+		return res, nil
+	}
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		res = IngestResult{}
+		// one batch at a time per org keeps the rollups consistent
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('tokenkitty:ingest:' || $1))`, s.orgID); err != nil {
+			return err
+		}
+		var tz string
+		if err := tx.QueryRow(ctx, `SELECT reporting_tz FROM orgs WHERE id = $1`, s.orgID).Scan(&tz); err != nil {
+			return fmt.Errorf("read org time zone: %w", err)
+		}
+		loc, err := time.LoadLocation(tz)
+		if err != nil {
+			return fmt.Errorf("org time zone %q: %w", tz, err)
+		}
+
+		ids := make([]string, len(events))
+		for i, e := range events {
+			ids[i] = e.EventID
+		}
+		current, err := s.loadEvents(ctx, tx, ids)
+		if err != nil {
+			return err
+		}
+
+		deltas := newDeltas()
+		batch := &pgx.Batch{}
+		for _, e := range events {
+			next := row{ev: e, deviceID: d.ID, actorID: d.ActorID}
+			old, had := current[e.EventID]
+			if had {
+				next = mergeRows(old, next)
+				if sameEvent(old, next) {
+					res.Duplicates++
+					continue
+				}
+				deltas.add(old, -1, loc)
+			}
+			s.estimate(&next)
+			deltas.add(next, +1, loc)
+			queueUpsertEvent(batch, s.orgID, next)
+			current[e.EventID] = next
+			res.Accepted++
+		}
+		deltas.queue(batch, s.orgID)
+
+		br := tx.SendBatch(ctx, batch)
+		for range batch.Len() {
+			if _, err := br.Exec(); err != nil {
+				_ = br.Close()
+				return fmt.Errorf("write batch: %w", err)
+			}
+		}
+		return br.Close()
+	})
+	if err != nil {
+		return IngestResult{}, fmt.Errorf("ingest: %w", err)
+	}
+	return res, nil
+}
+
+func (s *Store) estimate(r *row) {
+	r.estimated = nil
+	r.pricing = ""
+	if s.prices == nil {
+		return
+	}
+	r.pricing = "pricing.yaml@" + s.prices.Snapshot
+	if cost, ok := s.prices.Estimate(r.ev.Model, r.ev.OccurredAt, r.ev.Tokens); ok {
+		r.estimated = &cost
+	}
+}
+
+// mergeRows combines a stored event with a new copy of it.
+func mergeRows(old, incoming row) row {
+	earliest := old
+	if incoming.ev.OccurredAt.Before(old.ev.OccurredAt) {
+		earliest = incoming
+	}
+	counts := old
+	if incoming.ev.Tokens.Output >= old.ev.Tokens.Output {
+		counts = incoming
+	}
+	out := earliest
+	out.ev.Tokens = counts.ev.Tokens
+	out.ev.Requests = counts.ev.Requests
+	out.ev.CostReportedUSD = counts.ev.CostReportedUSD
+	out.ev.Model = counts.ev.Model
+	out.ev.BillingMode = counts.ev.BillingMode
+	out.estimated, out.pricing = old.estimated, old.pricing
+	return out
+}
+
+// sameEvent reports whether two rows store the same values (ignoring our estimate).
+func sameEvent(a, b row) bool {
+	x, y := a.ev, b.ev
+	return x.Source == y.Source && x.Tool == y.Tool && x.Origin == y.Origin && x.Granularity == y.Granularity &&
+		x.OccurredAt.Equal(y.OccurredAt) && x.SessionID == y.SessionID && x.Repo == y.Repo && x.Model == y.Model &&
+		x.Provider == y.Provider && x.Tokens == y.Tokens && x.Requests == y.Requests &&
+		moneyEqual(x.CostReportedUSD, y.CostReportedUSD) && x.BillingMode == y.BillingMode &&
+		x.CollectorVersion == y.CollectorVersion && x.SourceVersion == y.SourceVersion &&
+		a.deviceID == b.deviceID && a.actorID == b.actorID
+}
+
+func moneyEqual(a, b *event.Money) bool {
+	if a == nil || b == nil {
+		return a == b
+	}
+	return *a == *b
+}
+
+func (s *Store) loadEvents(ctx context.Context, tx pgx.Tx, ids []string) (map[string]row, error) {
+	rows, err := tx.Query(ctx, `SELECT event_id, source, tool, origin, granularity, occurred_at, coalesce(session_id, ''),
+		coalesce(device_id::text, ''), actor_id::text, repo, model, provider,
+		input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cache_write_1h_tokens, reasoning_tokens, requests,
+		cost_reported_usd::text, cost_estimated_usd::text, coalesce(pricing_version, ''), billing_mode,
+		coalesce(collector_version, ''), coalesce(source_version, '')
+		FROM usage_events WHERE org_id = $1 AND event_id = ANY($2)`, s.orgID, ids)
+	if err != nil {
+		return nil, fmt.Errorf("load events: %w", err)
+	}
+	defer rows.Close()
+	out := map[string]row{}
+	for rows.Next() {
+		var (
+			r                   row
+			e                   = &r.ev
+			reported, estimated *string
+			requests            int64
+		)
+		if err := rows.Scan(&e.EventID, &e.Source, &e.Tool, &e.Origin, &e.Granularity, &e.OccurredAt, &e.SessionID,
+			&r.deviceID, &r.actorID, &e.Repo, &e.Model, &e.Provider,
+			&e.Tokens.Input, &e.Tokens.Output, &e.Tokens.CacheRead, &e.Tokens.CacheWrite, &e.Tokens.CacheWrite1h, &e.Tokens.Reasoning, &requests,
+			&reported, &estimated, &r.pricing, &e.BillingMode, &e.CollectorVersion, &e.SourceVersion); err != nil {
+			return nil, fmt.Errorf("load events: %w", err)
+		}
+		e.OccurredAt = e.OccurredAt.UTC()
+		e.Requests = requests
+		if e.CostReportedUSD, err = parseNumeric(reported); err != nil {
+			return nil, err
+		}
+		if r.estimated, err = parseNumeric(estimated); err != nil {
+			return nil, err
+		}
+		out[e.EventID] = r
+	}
+	return out, rows.Err()
+}
+
+func parseNumeric(s *string) (*event.Money, error) {
+	if s == nil {
+		return nil, nil
+	}
+	m, err := event.ParseMoney(*s)
+	if err != nil {
+		return nil, fmt.Errorf("read stored cost %q: %w", *s, err)
+	}
+	return &m, nil
+}
+
+func queueUpsertEvent(b *pgx.Batch, orgID string, r row) {
+	e := r.ev
+	b.Queue(`INSERT INTO usage_events (event_id, org_id, source, tool, origin, granularity, occurred_at, session_id,
+		device_id, actor_id, repo, model, provider,
+		input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cache_write_1h_tokens, reasoning_tokens, requests,
+		cost_reported_usd, cost_estimated_usd, pricing_version, billing_mode, collector_version, source_version)
+		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
+		$21::numeric, $22::numeric, $23, $24, $25, $26)
+		ON CONFLICT (event_id) DO UPDATE SET
+		source = EXCLUDED.source, tool = EXCLUDED.tool, origin = EXCLUDED.origin, granularity = EXCLUDED.granularity,
+		occurred_at = EXCLUDED.occurred_at, session_id = EXCLUDED.session_id, device_id = EXCLUDED.device_id,
+		actor_id = EXCLUDED.actor_id, repo = EXCLUDED.repo, model = EXCLUDED.model, provider = EXCLUDED.provider,
+		input_tokens = EXCLUDED.input_tokens, output_tokens = EXCLUDED.output_tokens,
+		cache_read_tokens = EXCLUDED.cache_read_tokens, cache_write_tokens = EXCLUDED.cache_write_tokens,
+		cache_write_1h_tokens = EXCLUDED.cache_write_1h_tokens, reasoning_tokens = EXCLUDED.reasoning_tokens,
+		requests = EXCLUDED.requests, cost_reported_usd = EXCLUDED.cost_reported_usd,
+		cost_estimated_usd = EXCLUDED.cost_estimated_usd, pricing_version = EXCLUDED.pricing_version,
+		billing_mode = EXCLUDED.billing_mode, collector_version = EXCLUDED.collector_version,
+		source_version = EXCLUDED.source_version, ingested_at = now()`,
+		e.EventID, orgID, e.Source, e.Tool, e.Origin, e.Granularity, e.OccurredAt, nullable(e.SessionID),
+		nullable(r.deviceID), r.actorID, e.Repo, e.Model, e.Provider,
+		e.Tokens.Input, e.Tokens.Output, e.Tokens.CacheRead, e.Tokens.CacheWrite, e.Tokens.CacheWrite1h, e.Tokens.Reasoning, e.Requests,
+		numeric(e.CostReportedUSD), numeric(r.estimated), nullable(r.pricing), e.BillingMode,
+		nullable(e.CollectorVersion), nullable(e.SourceVersion))
+}
+
+// numeric renders a cost for a numeric(14,6) parameter.
+func numeric(m *event.Money) *string {
+	if m == nil {
+		return nil
+	}
+	s := microToNumeric(int64(*m))
+	return &s
+}
+
+func microToNumeric(v int64) string {
+	sign := ""
+	if v < 0 {
+		sign, v = "-", -v
+	}
+	return sign + strconv.FormatInt(v/1_000_000, 10) + "." + fmt.Sprintf("%06d", v%1_000_000)
+}
+
+// --- rollup deltas ---
+
+type dailyKey struct {
+	day, source, tool, origin, actor, repo, model, billing string
+}
+
+type dailyVals struct {
+	input, output, cacheRead, cacheWrite, cacheWrite1h, reasoning, requests, events int64
+	reported, estimated                                                             int64 // micro-dollars
+	estimatedEvents, unpricedEvents                                                 int64
+}
+
+type sessionKey struct{ source, session string }
+
+type sessionVals struct {
+	tool, actor, repo    string
+	first, last          time.Time
+	models               []string
+	events, tokens, cost int64 // cost in micro-dollars: reported, else estimated
+	added                bool  // some event was added (not only removed)
+}
+
+type deltas struct {
+	daily    map[dailyKey]*dailyVals
+	sessions map[sessionKey]*sessionVals
+}
+
+func newDeltas() *deltas {
+	return &deltas{daily: map[dailyKey]*dailyVals{}, sessions: map[sessionKey]*sessionVals{}}
+}
+
+// add records a row's contribution to the rollups, with sign +1 (added) or -1 (removed).
+func (d *deltas) add(r row, sign int64, loc *time.Location) {
+	e := r.ev
+	k := dailyKey{e.OccurredAt.In(loc).Format(time.DateOnly), string(e.Source), string(e.Tool), string(e.Origin),
+		r.actorID, e.Repo, e.Model, string(e.BillingMode)}
+	v := d.daily[k]
+	if v == nil {
+		v = &dailyVals{}
+		d.daily[k] = v
+	}
+	t := e.Tokens
+	v.input += sign * t.Input
+	v.output += sign * t.Output
+	v.cacheRead += sign * t.CacheRead
+	v.cacheWrite += sign * t.CacheWrite
+	v.cacheWrite1h += sign * t.CacheWrite1h
+	v.reasoning += sign * t.Reasoning
+	v.requests += sign * e.Requests
+	v.events += sign
+	var cost int64
+	switch {
+	case e.CostReportedUSD != nil:
+		v.reported += sign * int64(*e.CostReportedUSD)
+		cost = int64(*e.CostReportedUSD)
+	case r.estimated != nil:
+		v.estimated += sign * int64(*r.estimated)
+		v.estimatedEvents += sign
+		cost = int64(*r.estimated)
+	default:
+		v.unpricedEvents += sign
+	}
+
+	if e.SessionID == "" {
+		return
+	}
+	sk := sessionKey{string(e.Source), e.SessionID}
+	sv := d.sessions[sk]
+	if sv == nil {
+		sv = &sessionVals{tool: string(e.Tool), actor: r.actorID, repo: e.Repo, first: e.OccurredAt, last: e.OccurredAt}
+		d.sessions[sk] = sv
+	}
+	sv.events += sign
+	sv.tokens += sign * (t.Input + t.Output + t.CacheRead + t.CacheWrite)
+	sv.cost += sign * cost
+	if sign > 0 {
+		if !sv.added {
+			sv.tool, sv.actor, sv.repo, sv.first, sv.last = string(e.Tool), r.actorID, e.Repo, e.OccurredAt, e.OccurredAt
+		}
+		sv.added = true
+		if e.OccurredAt.Before(sv.first) {
+			sv.first = e.OccurredAt
+		}
+		if e.OccurredAt.After(sv.last) {
+			sv.last = e.OccurredAt
+		}
+		if e.Model != "" && !slices.Contains(sv.models, e.Model) {
+			sv.models = append(sv.models, e.Model)
+		}
+	}
+}
+
+// queue adds the rollup writes to the batch, then removes rows left with no events.
+func (d *deltas) queue(b *pgx.Batch, orgID string) {
+	for k, v := range d.daily {
+		if *v == (dailyVals{}) {
+			continue
+		}
+		b.Queue(`INSERT INTO usage_daily (org_id, day, source, tool, origin, actor_id, repo, model, billing_mode,
+			input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cache_write_1h_tokens, reasoning_tokens,
+			requests, event_count, cost_reported_usd, cost_estimated_usd, estimated_event_count, unpriced_event_count)
+			VALUES ($1, $2::date, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17,
+			$18::numeric, $19::numeric, $20, $21)
+			ON CONFLICT (org_id, day, source, tool, origin, actor_id, repo, model, billing_mode) DO UPDATE SET
+			input_tokens = usage_daily.input_tokens + EXCLUDED.input_tokens,
+			output_tokens = usage_daily.output_tokens + EXCLUDED.output_tokens,
+			cache_read_tokens = usage_daily.cache_read_tokens + EXCLUDED.cache_read_tokens,
+			cache_write_tokens = usage_daily.cache_write_tokens + EXCLUDED.cache_write_tokens,
+			cache_write_1h_tokens = usage_daily.cache_write_1h_tokens + EXCLUDED.cache_write_1h_tokens,
+			reasoning_tokens = usage_daily.reasoning_tokens + EXCLUDED.reasoning_tokens,
+			requests = usage_daily.requests + EXCLUDED.requests,
+			event_count = usage_daily.event_count + EXCLUDED.event_count,
+			cost_reported_usd = usage_daily.cost_reported_usd + EXCLUDED.cost_reported_usd,
+			cost_estimated_usd = usage_daily.cost_estimated_usd + EXCLUDED.cost_estimated_usd,
+			estimated_event_count = usage_daily.estimated_event_count + EXCLUDED.estimated_event_count,
+			unpriced_event_count = usage_daily.unpriced_event_count + EXCLUDED.unpriced_event_count`,
+			orgID, k.day, k.source, k.tool, k.origin, k.actor, k.repo, k.model, k.billing,
+			v.input, v.output, v.cacheRead, v.cacheWrite, v.cacheWrite1h, v.reasoning, v.requests, v.events,
+			microToNumeric(v.reported), microToNumeric(v.estimated), v.estimatedEvents, v.unpricedEvents)
+		if v.events <= 0 { // a key can be emptied, or touched and emptied within one batch
+			b.Queue(`DELETE FROM usage_daily WHERE org_id = $1 AND day = $2::date AND source = $3 AND tool = $4 AND origin = $5
+				AND actor_id = $6 AND repo = $7 AND model = $8 AND billing_mode = $9 AND event_count = 0`,
+				orgID, k.day, k.source, k.tool, k.origin, k.actor, k.repo, k.model, k.billing)
+		}
+	}
+	for k, v := range d.sessions {
+		if v.events == 0 && v.tokens == 0 && v.cost == 0 && len(v.models) == 0 {
+			continue
+		}
+		models := v.models
+		if models == nil {
+			models = []string{}
+		}
+		b.Queue(`INSERT INTO sessions (org_id, source, session_id, tool, actor_id, repo, first_seen_at, last_seen_at,
+			models, event_count, total_tokens, cost_usd)
+			VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12::numeric)
+			ON CONFLICT (org_id, source, session_id) DO UPDATE SET
+			first_seen_at = LEAST(sessions.first_seen_at, EXCLUDED.first_seen_at),
+			last_seen_at = GREATEST(sessions.last_seen_at, EXCLUDED.last_seen_at),
+			models = ARRAY(SELECT DISTINCT m FROM unnest(sessions.models || EXCLUDED.models) AS m ORDER BY m),
+			event_count = sessions.event_count + EXCLUDED.event_count,
+			total_tokens = sessions.total_tokens + EXCLUDED.total_tokens,
+			cost_usd = sessions.cost_usd + EXCLUDED.cost_usd`,
+			orgID, k.source, k.session, v.tool, v.actor, v.repo, v.first, v.last,
+			models, v.events, v.tokens, microToNumeric(v.cost))
+		if v.events <= 0 { // e.g. a fork copy added, then moved to its original session, in one batch
+			b.Queue(`DELETE FROM sessions WHERE org_id = $1 AND source = $2 AND session_id = $3 AND event_count <= 0`,
+				orgID, k.source, k.session)
+		}
+	}
+}

@@ -21,6 +21,8 @@ type Options struct {
 	Web fs.FS
 	// Devices serves enrollment and device authentication. If nil, those endpoints are not mounted.
 	Devices DeviceStore
+	// Ingest stores events from collectors. Mounted only together with Devices.
+	Ingest IngestStore
 }
 
 // NewHandler returns the server's root HTTP handler.
@@ -42,6 +44,9 @@ func NewHandler(o Options) http.Handler {
 	if o.Devices != nil {
 		mux.HandleFunc("POST /api/v1/enroll", enrollHandler(o))
 		mux.HandleFunc("GET /api/v1/device", requireDevice(o, deviceHandler))
+		if o.Ingest != nil {
+			mux.HandleFunc("POST /api/v1/ingest/events", requireDevice(o, ingestHandler(o)))
+		}
 	}
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "no such endpoint")
