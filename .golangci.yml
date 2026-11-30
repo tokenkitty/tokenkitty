@@ -22,6 +22,9 @@ linters:
     presets:
       - std-error-handling
     rules:
+      # tests only touch fixtures and t.TempDir()
+      - path: _test\.go
+        linters: [gosec]
       # tools/doctor runs fixed developer tools found on PATH
       - path: tools/doctor/
         linters: [gosec]
