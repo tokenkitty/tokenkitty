@@ -24,3 +24,6 @@ web/dist/
 *.swp
 .DS_Store
 Thumbs.db
+
+# task runner cache
+.task/
