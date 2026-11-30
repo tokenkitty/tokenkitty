@@ -124,8 +124,13 @@ func checkModel(s string) error {
 	return nil
 }
 
-// checkRepo allows "", "host/owner/repo" from a git remote, or "local/<12 hex>"
-// for a repo without a remote. Anything that looks like a local path is rejected.
+// CheckRepo reports whether s is a valid repo identifier: "", "host/owner/repo"
+// from a git remote, or "local/<12 hex>" for a repo without a remote. Anything
+// that looks like a local path is rejected.
+func CheckRepo(s string) error {
+	return checkRepo(s)
+}
+
 func checkRepo(s string) error {
 	if s == "" {
 		return nil
