@@ -8,8 +8,10 @@ import (
 	"fmt"
 	"io"
 	"os"
+	"os/signal"
 	"strconv"
 	"strings"
+	"syscall"
 	"time"
 
 	"github.com/tokenkitty/tokenkitty/collector"
@@ -25,6 +27,11 @@ Usage:
   tokenkitty local [--since 7d] [--pricing file]   print a usage and cost report, offline
   tokenkitty enroll --server URL --code CODE --email EMAIL
                                                     connect this machine to a Tokenkitty server
+  tokenkitty scan [--since 30d] [--dry-run]         read new usage and send it once
+  tokenkitty daemon [--interval 10m]                scan and send on a timer
+  tokenkitty status [--offline]                     show the server, last sync, queue and sources
+  tokenkitty install-service                        run the daemon in the background at login
+  tokenkitty uninstall-service                      stop and remove the background service
   tokenkitty version                                print the version
 `
 
@@ -59,7 +66,10 @@ func main() {
 		stdout:    os.Stdout,
 		stderr:    os.Stderr,
 	}
-	os.Exit(run(context.Background(), os.Args[1:], d))
+	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
+	code := run(ctx, os.Args[1:], d)
+	stop()
+	os.Exit(code)
 }
 
 func run(ctx context.Context, args []string, d deps) int {
@@ -86,6 +96,19 @@ func run(ctx context.Context, args []string, d deps) int {
 				return 0
 			}
 			fmt.Fprintln(d.stderr, "tokenkitty enroll:", err)
+			return 1
+		}
+		return 0
+	case "scan", "daemon", "status", "install-service", "uninstall-service":
+		cmds := map[string]func(context.Context, []string, deps) error{
+			"scan": runScan, "daemon": runDaemon, "status": runStatus,
+			"install-service": runInstallService, "uninstall-service": runUninstallService,
+		}
+		if err := cmds[args[0]](ctx, args[1:], d); err != nil {
+			if errors.Is(err, flag.ErrHelp) {
+				return 0
+			}
+			fmt.Fprintf(d.stderr, "tokenkitty %s: %v\n", args[0], err)
 			return 1
 		}
 		return 0
