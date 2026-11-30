@@ -261,7 +261,7 @@ func (s *DB) LoadSync(ctx context.Context) (Sync, error) {
 		case "last_error":
 			st.LastError = v
 		case "failures":
-			st.Failures = int(n)
+			st.Failures, _ = strconv.Atoi(v) // parsed at int size, so it cannot overflow
 		case "sent":
 			st.Sent = n
 		case "dropped_events":
