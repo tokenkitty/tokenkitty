@@ -128,7 +128,7 @@ func configPath(dotGit string) string {
 		}
 	}
 	// Linked worktrees keep the shared config in the common dir.
-	if b, err := os.ReadFile(filepath.Join(gitDir, "commondir")); err == nil { // #nosec G304
+	if b, err := os.ReadFile(filepath.Join(gitDir, "commondir")); err == nil { // #nosec G304 G703 -- inside the repo's git dir
 		common := strings.TrimSpace(string(b))
 		if !filepath.IsAbs(common) {
 			common = filepath.Join(gitDir, common)
