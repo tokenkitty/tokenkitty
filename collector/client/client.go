@@ -3,6 +3,7 @@ package client
 
 import (
 	"bytes"
+	"compress/gzip"
 	"context"
 	"encoding/json"
 	"errors"
@@ -89,21 +90,55 @@ func (c *Client) WhoAmI(ctx context.Context) (Device, error) {
 	return d, c.do(ctx, http.MethodGet, "/api/v1/device", nil, http.StatusOK, &d)
 }
 
-func (c *Client) do(ctx context.Context, method, path string, body any, want int, out any) error {
-	var r io.Reader
-	if body != nil {
-		b, err := json.Marshal(body)
-		if err != nil {
-			return err
-		}
-		r = bytes.NewReader(b)
+// IngestResponse is the server's answer to a batch of events.
+type IngestResponse struct {
+	Accepted   int `json:"accepted"`
+	Duplicates int `json:"duplicates"`
+	Rejected   []struct {
+		Index  int    `json:"index"`
+		Reason string `json:"reason"`
+	} `json:"rejected"`
+}
+
+// SendEvents uploads already-encoded events in one gzipped request.
+func (c *Client) SendEvents(ctx context.Context, events []json.RawMessage) (IngestResponse, error) {
+	var res IngestResponse
+	body, err := json.Marshal(map[string][]json.RawMessage{"events": events})
+	if err != nil {
+		return res, err
 	}
+	var zipped bytes.Buffer
+	zw := gzip.NewWriter(&zipped)
+	if _, err := zw.Write(body); err != nil {
+		return res, err
+	}
+	if err := zw.Close(); err != nil {
+		return res, err
+	}
+	return res, c.send(ctx, http.MethodPost, "/api/v1/ingest/events", &zipped, "gzip", http.StatusOK, &res)
+}
+
+func (c *Client) do(ctx context.Context, method, path string, body any, want int, out any) error {
+	if body == nil {
+		return c.send(ctx, method, path, nil, "", want, out)
+	}
+	b, err := json.Marshal(body)
+	if err != nil {
+		return err
+	}
+	return c.send(ctx, method, path, bytes.NewReader(b), "", want, out)
+}
+
+func (c *Client) send(ctx context.Context, method, path string, r io.Reader, encoding string, want int, out any) error {
 	req, err := http.NewRequestWithContext(ctx, method, c.BaseURL+path, r)
 	if err != nil {
 		return err
 	}
-	if body != nil {
+	if r != nil {
 		req.Header.Set("Content-Type", "application/json")
+	}
+	if encoding != "" {
+		req.Header.Set("Content-Encoding", encoding)
 	}
 	if c.Token != "" {
 		req.Header.Set("Authorization", "Bearer "+c.Token)
