@@ -25,6 +25,8 @@ type Options struct {
 	Ingest IngestStore
 	// Users serves dashboard sign-in. If nil, those endpoints are not mounted.
 	Users UserStore
+	// Reports serves the dashboard reports. Mounted only together with Users.
+	Reports ReportStore
 }
 
 // NewHandler returns the server's root HTTP handler.
@@ -55,6 +57,12 @@ func NewHandler(o Options) http.Handler {
 		mux.HandleFunc("POST /api/v1/auth/login", loginHandler(o, limit))
 		mux.HandleFunc("POST /api/v1/auth/logout", logoutHandler(o))
 		mux.HandleFunc("GET /api/v1/me", requireUser(o, meHandler))
+		if o.Reports != nil {
+			mux.HandleFunc("GET /api/v1/summary", requireUser(o, summaryHandler(o)))
+			mux.HandleFunc("GET /api/v1/timeseries", requireUser(o, timeseriesHandler(o)))
+			mux.HandleFunc("GET /api/v1/breakdown", requireUser(o, breakdownHandler(o)))
+			mux.HandleFunc("GET /api/v1/export.csv", requireUser(o, exportHandler(o)))
+		}
 	}
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "no such endpoint")

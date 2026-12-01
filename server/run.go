@@ -108,6 +108,7 @@ func serve(ctx context.Context, getenv func(string) string, logOut io.Writer) er
 			Devices: st,
 			Ingest:  st,
 			Users:   st,
+			Reports: st,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,

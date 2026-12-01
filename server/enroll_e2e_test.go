@@ -175,9 +175,10 @@ func TestParseLifetime(t *testing.T) {
 }
 
 // TestIngestEndToEnd enrolls a device, sends the Claude Code golden events
-// gzipped, and sends them again: the second send must change nothing.
+// gzipped, and sends them again: the second send must change nothing. Then
+// an admin sees them in the reports.
 func TestIngestEndToEnd(t *testing.T) {
-	base, getenv := startServer(t)
+	base, getenv := startServer(t, "TOKENKITTY_ADMIN_EMAIL", "admin@example.com", "TOKENKITTY_ADMIN_PASSWORD", "first admin password")
 	out, status := adminRun(t, getenv, "create-enroll-code")
 	code := regexp.MustCompile(`ENR(-[0-9A-Z]{5}){4}`).FindString(out)
 	if status != 0 || code == "" {
@@ -225,5 +226,35 @@ func TestIngestEndToEnd(t *testing.T) {
 	}
 	if got := send(); got["accepted"] != 0.0 || got["duplicates"] != n {
 		t.Errorf("second send: %v, want %v duplicates", got, n)
+	}
+
+	// the admin sees the events once, through cost_daily_effective
+	c, status := signIn(t, base, "admin@example.com", "first admin password")
+	if status != http.StatusOK {
+		t.Fatalf("sign-in: %d", status)
+	}
+	report := func(path string) map[string]any {
+		t.Helper()
+		resp, err := c.Get(base + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer func() { _ = resp.Body.Close() }()
+		var out map[string]any
+		_ = json.NewDecoder(resp.Body).Decode(&out)
+		if resp.StatusCode != http.StatusOK {
+			t.Fatalf("%s: %d %v", path, resp.StatusCode, out)
+		}
+		return out
+	}
+	sum := report("/api/v1/summary?from=2026-11-27&to=2026-11-27")
+	tok, _ := sum["tokens"].(map[string]any)
+	if tok["input"] != 37.0 || tok["output"] != 714.0 || sum["sessions"] != 2.0 || sum["active_people"] != 1.0 ||
+		sum["cost_real_usd"] == "0.000000" || sum["cost_api_equivalent_usd"] != "0.000000" {
+		t.Errorf("summary %v", sum)
+	}
+	repos, _ := report("/api/v1/breakdown?dimension=repo&from=2026-11-27&to=2026-11-27")["rows"].([]any)
+	if len(repos) != 2 {
+		t.Errorf("repo rows %v", repos)
 	}
 }
