@@ -36,6 +36,7 @@ You run it with `docker compose up`. Nothing leaves your infrastructure.
 |---|---|
 | Claude Code | local logs |
 | Codex CLI | local logs |
+| Antigravity | the running app's local API |
 | Gemini CLI | local logs |
 | OpenCode | local database (read-only) |
 | Anthropic | Admin API |
