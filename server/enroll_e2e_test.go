@@ -13,6 +13,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/tokenkitty/tokenkitty/server/internal/store"
 )
 
 // startServer runs the real server against the test database and returns its
@@ -22,6 +24,10 @@ func startServer(t *testing.T) (string, func(string) string) {
 	dbURL := os.Getenv("TOKENKITTY_TEST_DATABASE_URL")
 	if dbURL == "" {
 		t.Skip("TOKENKITTY_TEST_DATABASE_URL not set")
+	}
+	// start from an empty database; the server migrates it up again
+	if err := store.MigrateDown(dbURL); err != nil {
+		t.Fatalf("reset: %v", err)
 	}
 	l, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
