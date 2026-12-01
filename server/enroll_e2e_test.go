@@ -19,7 +19,7 @@ import (
 
 // startServer runs the real server against the test database and returns its
 // base URL and environment. It needs TOKENKITTY_TEST_DATABASE_URL (task test:db).
-func startServer(t *testing.T) (string, func(string) string) {
+func startServer(t *testing.T, extraEnv ...string) (string, func(string) string) {
 	t.Helper()
 	dbURL := os.Getenv("TOKENKITTY_TEST_DATABASE_URL")
 	if dbURL == "" {
@@ -37,6 +37,9 @@ func startServer(t *testing.T) (string, func(string) string) {
 	_ = l.Close()
 
 	env := map[string]string{"DATABASE_URL": dbURL, "TOKENKITTY_LISTEN_ADDR": addr}
+	for i := 0; i+1 < len(extraEnv); i += 2 {
+		env[extraEnv[i]] = extraEnv[i+1]
+	}
 	getenv := func(k string) string { return env[k] }
 	ctx, stop := context.WithCancel(context.Background())
 	var logs bytes.Buffer

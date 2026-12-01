@@ -1,5 +1,6 @@
-// Package auth creates and checks the server's secrets: enrollment codes and
-// device tokens. Only their SHA-256 hashes are ever stored.
+// Package auth creates and checks the server's secrets: enrollment codes,
+// device tokens, dashboard session tokens and passwords. Tokens are stored only
+// as SHA-256 hashes, passwords only as argon2id hashes.
 package auth
 
 import (

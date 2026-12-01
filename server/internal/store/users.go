@@ -1,0 +1,171 @@
+package store
+
+import (
+	"context"
+	"errors"
+	"fmt"
+	"time"
+
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgconn"
+
+	"github.com/tokenkitty/tokenkitty/internal/id"
+)
+
+// Dashboard roles.
+const (
+	RoleAdmin  = "admin"  // everything, including settings
+	RoleViewer = "viewer" // every report, no settings
+	RoleSelf   = "self"   // only their own person's data
+)
+
+// ValidRole reports whether r is a dashboard role.
+func ValidRole(r string) bool { return r == RoleAdmin || r == RoleViewer || r == RoleSelf }
+
+// ErrExists means a row with the same unique key is already stored.
+var ErrExists = errors.New("already exists")
+
+// User is a dashboard account.
+type User struct {
+	ID    string
+	Email string
+	Role  string
+	// PersonID is the person this account belongs to: the one set on the user,
+	// else the person with the same email (ignoring case), else "".
+	PersonID     string
+	PasswordHash string // only set by UserByEmail
+}
+
+// userColumns selects a User; the person is resolved by email when not set.
+const userColumns = `u.id::text, u.email, u.role,
+	coalesce(u.person_id::text, (SELECT p.id::text FROM people p
+		WHERE p.org_id = $1 AND lower(p.primary_email) = lower(u.email) LIMIT 1), '')`
+
+// CreateUser adds a dashboard account. The email must be lowercase.
+func (s *Store) CreateUser(ctx context.Context, email, role, passwordHash string) (User, error) {
+	if !ValidRole(role) {
+		return User{}, fmt.Errorf("invalid role %q", role)
+	}
+	return createUser(ctx, s.db, s.orgID, email, role, passwordHash)
+}
+
+func createUser(ctx context.Context, q interface {
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+	QueryRow(context.Context, string, ...any) pgx.Row
+}, orgID, email, role, passwordHash string) (User, error) {
+	userID := id.New()
+	_, err := q.Exec(ctx, `INSERT INTO users (id, email, password_hash, role) VALUES ($1, $2, $3, $4)`,
+		userID, email, passwordHash, role)
+	var pgErr *pgconn.PgError
+	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
+		return User{}, ErrExists
+	}
+	if err != nil {
+		return User{}, err
+	}
+	var u User
+	err = q.QueryRow(ctx, `SELECT `+userColumns+` FROM users u WHERE u.id = $2`, orgID, userID).
+		Scan(&u.ID, &u.Email, &u.Role, &u.PersonID)
+	return u, err
+}
+
+// BootstrapAdmin creates an admin account only if there are no accounts yet,
+// so the first start of a fresh install has a way in. It reports whether it
+// created one. Concurrent starts create at most one.
+func (s *Store) BootstrapAdmin(ctx context.Context, email, passwordHash string) (bool, error) {
+	created := false
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		if _, err := tx.Exec(ctx, `SELECT pg_advisory_xact_lock(hashtext('tokenkitty:bootstrap-admin'))`); err != nil {
+			return err
+		}
+		var n int
+		if err := tx.QueryRow(ctx, `SELECT count(*) FROM users`).Scan(&n); err != nil {
+			return err
+		}
+		if n > 0 {
+			return nil
+		}
+		if _, err := createUser(ctx, tx, s.orgID, email, RoleAdmin, passwordHash); err != nil {
+			return err
+		}
+		created = true
+		return nil
+	})
+	return created, err
+}
+
+// UserByEmail returns an account and its password hash, or ErrNotFound.
+func (s *Store) UserByEmail(ctx context.Context, email string) (User, error) {
+	var u User
+	var hash *string
+	err := s.db.QueryRow(ctx, `SELECT `+userColumns+`, u.password_hash FROM users u WHERE lower(u.email) = lower($2)`, s.orgID, email).
+		Scan(&u.ID, &u.Email, &u.Role, &u.PersonID, &hash)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return User{}, ErrNotFound
+	}
+	if hash != nil {
+		u.PasswordHash = *hash
+	}
+	return u, err
+}
+
+// ListUsers returns every account, by email.
+func (s *Store) ListUsers(ctx context.Context) ([]User, error) {
+	rows, err := s.db.Query(ctx, `SELECT `+userColumns+` FROM users u ORDER BY u.email`, s.orgID)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (User, error) {
+		var u User
+		err := r.Scan(&u.ID, &u.Email, &u.Role, &u.PersonID)
+		return u, err
+	})
+}
+
+// SetPassword replaces an account's password and signs it out everywhere.
+func (s *Store) SetPassword(ctx context.Context, email, passwordHash string) error {
+	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		var userID string
+		err := tx.QueryRow(ctx, `UPDATE users SET password_hash = $2 WHERE lower(email) = lower($1) RETURNING id::text`,
+			email, passwordHash).Scan(&userID)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		_, err = tx.Exec(ctx, `DELETE FROM user_sessions WHERE user_id = $1`, userID)
+		return err
+	})
+}
+
+// CreateSession stores a login session by the hash of its token, and removes
+// expired sessions. It returns when the session expires.
+func (s *Store) CreateSession(ctx context.Context, userID, tokenHash string, ttl time.Duration) (time.Time, error) {
+	now := s.now()
+	expires := now.Add(ttl).UTC()
+	if _, err := s.db.Exec(ctx, `DELETE FROM user_sessions WHERE expires_at <= $1`, now); err != nil {
+		return time.Time{}, err
+	}
+	_, err := s.db.Exec(ctx, `INSERT INTO user_sessions (token_hash, user_id, created_at, expires_at) VALUES ($1, $2, $3, $4)`,
+		tokenHash, userID, now, expires)
+	return expires, err
+}
+
+// UserBySession returns the account of an unexpired session, or ErrNotFound.
+func (s *Store) UserBySession(ctx context.Context, tokenHash string) (User, error) {
+	var u User
+	err := s.db.QueryRow(ctx, `SELECT `+userColumns+` FROM user_sessions us JOIN users u ON u.id = us.user_id
+		WHERE us.token_hash = $2 AND us.expires_at > $3`, s.orgID, tokenHash, s.now()).
+		Scan(&u.ID, &u.Email, &u.Role, &u.PersonID)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return User{}, ErrNotFound
+	}
+	return u, err
+}
+
+// DeleteSession ends a session. Ending one that does not exist is not an error.
+func (s *Store) DeleteSession(ctx context.Context, tokenHash string) error {
+	_, err := s.db.Exec(ctx, `DELETE FROM user_sessions WHERE token_hash = $1`, tokenHash)
+	return err
+}
