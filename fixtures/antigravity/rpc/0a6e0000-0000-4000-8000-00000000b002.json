@@ -1,0 +1,40 @@
+{
+  "generatorMetadata": [
+    {
+      "stepIndices": [1],
+      "chatModel": {
+        "usage": {
+          "model": "MODEL_PLACEHOLDER_M26",
+          "inputTokens": "8000",
+          "outputTokens": "400",
+          "cacheReadTokens": "30000",
+          "cacheWriteTokens": "1200",
+          "apiProvider": "API_PROVIDER_ANTHROPIC_VERTEX",
+          "responseId": "resp_fixture_b1"
+        },
+        "chatStartMetadata": {"createdAt": "2026-11-29T22:10:00+03:00"},
+        "retryInfos": [
+          {"usage": {"model": "MODEL_PLACEHOLDER_M26", "inputTokens": "8000", "outputTokens": "400", "cacheReadTokens": "30000",
+                     "cacheWriteTokens": "1200", "apiProvider": "API_PROVIDER_ANTHROPIC_VERTEX", "responseId": "resp_fixture_b1"}}
+        ],
+        "responseModel": "claude-opus-4-6-thinking",
+        "systemPrompt": "CANARY_CLAUDE_SYSTEM_PROMPT"
+      }
+    },
+    {
+      "stepIndices": [2],
+      "chatModel": {
+        "usage": {"model": "MODEL_PLACEHOLDER_M26", "inputTokens": "2000", "outputTokens": "100", "cacheReadTokens": "38000",
+                  "apiProvider": "API_PROVIDER_ANTHROPIC_VERTEX", "responseId": "resp_fixture_b2"},
+        "chatStartMetadata": {"createdAt": "2026-11-29T19:11:00Z"}
+      }
+    },
+    {
+      "stepIndices": [3],
+      "chatModel": {
+        "usage": {"model": "MODEL_PLACEHOLDER_M999", "inputTokens": "50", "outputTokens": "5", "responseId": "resp_fixture_b3"},
+        "chatStartMetadata": {"createdAt": "2026-11-29T19:12:00Z"}
+      }
+    }
+  ]
+}
