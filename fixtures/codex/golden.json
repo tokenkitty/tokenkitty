@@ -1,0 +1,122 @@
+[
+  {
+    "event_id": "a4a9d50d6012d497c858057df958cc4ca5ac508316554ae57c71e2da8997ad36",
+    "source": "codex_local",
+    "tool": "codex",
+    "origin": "local",
+    "granularity": "turn",
+    "occurred_at": "2026-03-19T10:00:05Z",
+    "session_id": "0199aaaa-0000-7000-8000-0000000001d0",
+    "repo": "local/bf066771cd88",
+    "model": "gpt-5.4",
+    "provider": "openai",
+    "tokens": {
+      "input": 1000,
+      "output": 100,
+      "cache_read": 4000,
+      "cache_write": 0,
+      "cache_write_1h": 0,
+      "reasoning": 20
+    },
+    "requests": 1,
+    "billing_mode": "unknown",
+    "collector_version": "0.0.0-test",
+    "source_version": "0.115.0-alpha.27"
+  },
+  {
+    "event_id": "3454418ea49a73519e18c22221f4b9a23de359e5c1cfdf3c6687278a19fa94b0",
+    "source": "codex_local",
+    "tool": "codex",
+    "origin": "local",
+    "granularity": "turn",
+    "occurred_at": "2026-03-19T10:01:09Z",
+    "session_id": "0199aaaa-0000-7000-8000-0000000001d0",
+    "repo": "local/bf066771cd88",
+    "model": "gpt-5.4-mini",
+    "provider": "openai",
+    "tokens": {
+      "input": 1000,
+      "output": 150,
+      "cache_read": 3000,
+      "cache_write": 0,
+      "cache_write_1h": 0,
+      "reasoning": 20
+    },
+    "requests": 1,
+    "billing_mode": "unknown",
+    "collector_version": "0.0.0-test",
+    "source_version": "0.115.0-alpha.27"
+  },
+  {
+    "event_id": "0e8b9f066286608b2cb2710bb604bdf8f98afca0953b5992ffcc3dd7e6eb9179",
+    "source": "codex_local",
+    "tool": "codex",
+    "origin": "local",
+    "granularity": "turn",
+    "occurred_at": "2026-11-27T08:00:05Z",
+    "session_id": "019c0000-0000-7000-8000-00000000c0de",
+    "repo": "github.com/acme/api",
+    "model": "gpt-5.6-sol",
+    "provider": "openai",
+    "tokens": {
+      "input": 2000,
+      "output": 300,
+      "cache_read": 8000,
+      "cache_write": 0,
+      "cache_write_1h": 0,
+      "reasoning": 100
+    },
+    "requests": 1,
+    "billing_mode": "subscription",
+    "collector_version": "0.0.0-test",
+    "source_version": "0.169.0-alpha.11.1"
+  },
+  {
+    "event_id": "f53d60083b8697304d472a938c3f0c07a5047e1586783696baaccbc2493144d9",
+    "source": "codex_local",
+    "tool": "codex",
+    "origin": "local",
+    "granularity": "turn",
+    "occurred_at": "2026-11-27T08:00:30Z",
+    "session_id": "019c0000-0000-7000-8000-00000000c0de",
+    "repo": "github.com/acme/api",
+    "model": "gpt-5.6-sol",
+    "provider": "openai",
+    "tokens": {
+      "input": 2000,
+      "output": 2500,
+      "cache_read": 10000,
+      "cache_write": 0,
+      "cache_write_1h": 0,
+      "reasoning": 0
+    },
+    "requests": 1,
+    "billing_mode": "subscription",
+    "collector_version": "0.0.0-test",
+    "source_version": "0.169.0-alpha.11.1"
+  },
+  {
+    "event_id": "86d968ac8c3abdd3544aee573289df2ebe633598f4c47792f842cdc779098195",
+    "source": "codex_local",
+    "tool": "codex",
+    "origin": "local",
+    "granularity": "turn",
+    "occurred_at": "2026-11-27T08:00:40Z",
+    "session_id": "019c0000-0000-7000-8000-00000000c0de",
+    "repo": "github.com/acme/api",
+    "model": "gpt-5.6-sol",
+    "provider": "openai",
+    "tokens": {
+      "input": 1000,
+      "output": 200,
+      "cache_read": 14000,
+      "cache_write": 0,
+      "cache_write_1h": 0,
+      "reasoning": 50
+    },
+    "requests": 1,
+    "billing_mode": "subscription",
+    "collector_version": "0.0.0-test",
+    "source_version": "0.169.0-alpha.11.1"
+  }
+]
