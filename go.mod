@@ -5,6 +5,7 @@ go 1.26.0
 require (
 	github.com/golang-migrate/migrate/v4 v4.20.1
 	github.com/jackc/pgx/v5 v5.13.0
+	github.com/klauspost/compress v1.20.5
 	go.yaml.in/yaml/v3 v3.0.6
 	modernc.org/sqlite v1.63.0
 )
