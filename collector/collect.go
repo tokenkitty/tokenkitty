@@ -9,6 +9,7 @@ import (
 	"github.com/tokenkitty/tokenkitty/collector/sources/antigravity"
 	"github.com/tokenkitty/tokenkitty/collector/sources/claudecode"
 	"github.com/tokenkitty/tokenkitty/collector/sources/codex"
+	"github.com/tokenkitty/tokenkitty/collector/sources/opencode"
 	"github.com/tokenkitty/tokenkitty/pkg/event"
 )
 
@@ -18,6 +19,7 @@ func Sources(collectorVersion string) []sources.Source {
 		&claudecode.Source{CollectorVersion: collectorVersion},
 		&codex.Source{CollectorVersion: collectorVersion},
 		&antigravity.Source{CollectorVersion: collectorVersion},
+		&opencode.Source{CollectorVersion: collectorVersion},
 	}
 }
 

@@ -1,0 +1,9 @@
+{
+  "id": "msg_fixture_legacy_user",
+  "sessionID": "ses_fixture_legacy",
+  "role": "user",
+  "time": {"created": 1754999990000},
+  "agent": "build",
+  "model": {"providerID": "opencode", "modelID": "minimax-m2.5-free"},
+  "summary": {"title": "CANARY_LEGACY_USER_TITLE"}
+}
