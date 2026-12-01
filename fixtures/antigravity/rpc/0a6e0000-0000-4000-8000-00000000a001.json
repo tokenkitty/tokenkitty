@@ -1,0 +1,127 @@
+{
+  "generatorMetadata": [
+    {
+      "stepIndices": [1, 2, 3],
+      "chatModel": {
+        "model": "MODEL_PLACEHOLDER_M37",
+        "usage": {
+          "model": "MODEL_PLACEHOLDER_M37",
+          "inputTokens": "14264",
+          "outputTokens": "275",
+          "thinkingOutputTokens": "150",
+          "responseOutputTokens": "125",
+          "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+          "messageId": "msg_fixture_a1",
+          "responseHeader": {"sessionID": "-5538619331043419610"},
+          "responseId": "resp_fixture_a1",
+          "providerAssignedMessageId": "CANARY_PROVIDER_MESSAGE_ID"
+        },
+        "chatStartMetadata": {
+          "createdAt": "2026-11-30T09:00:00.123456Z",
+          "checkpointIndex": -1,
+          "contextWindowMetadata": {
+            "estimatedTokensUsed": 20574,
+            "maxContextTokens": 512000,
+            "tokenBreakdown": {
+              "groups": [
+                {"name": "CANARY_GROUP_NAME", "type": "TOKEN_TYPE_RULES", "numTokens": 465,
+                 "children": [{"name": "CANARY_RULE_FILE_NAME", "numTokens": 32}]}
+              ],
+              "totalTokens": 20574
+            }
+          }
+        },
+        "timeToFirstToken": "1.2s",
+        "streamingDuration": "3.4s",
+        "retryInfos": [
+          {
+            "usage": {
+              "model": "MODEL_PLACEHOLDER_M37",
+              "inputTokens": "14264",
+              "outputTokens": "275",
+              "thinkingOutputTokens": "150",
+              "responseOutputTokens": "125",
+              "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+              "messageId": "msg_fixture_a1",
+              "responseId": "resp_fixture_a1"
+            },
+            "traceId": "CANARY_TRACE_ID"
+          }
+        ],
+        "responseModel": "gemini-3.1-pro-high",
+        "customMetadata": {"cascade_id": "CANARY_CUSTOM_CASCADE", "request_id": "CANARY_REQUEST_ID", "used_non_gemini_model": "false"},
+        "modelDisplayName": "CANARY_DISPLAY_NAME",
+        "systemPrompt": "CANARY_SYSTEM_PROMPT you are a coding agent",
+        "tools": [{"name": "CANARY_TOOL_NAME", "description": "CANARY_TOOL_DESCRIPTION", "jsonSchemaString": "{\"CANARY_SCHEMA\":1}"}],
+        "promptSections": [{"title": "CANARY_SECTION_TITLE", "content": "CANARY_SECTION_CONTENT", "tokenType": "TOKEN_TYPE_RULES"}]
+      },
+      "executionId": "CANARY_EXECUTION_ID",
+      "plannerConfig": {"promptSectionCustomizationConfig": {"templateOverrides": {"guidelines": "CANARY_PLANNER_GUIDELINES"}}}
+    },
+    {
+      "stepIndices": [4, 5],
+      "chatModel": {
+        "usage": {
+          "model": "MODEL_PLACEHOLDER_M37",
+          "inputTokens": "6600",
+          "outputTokens": "500",
+          "cacheReadTokens": "24000",
+          "thinkingOutputTokens": "200",
+          "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+          "responseId": "resp_fixture_a2_retry2"
+        },
+        "chatStartMetadata": {"createdAt": "2026-11-30T09:01:00Z"},
+        "retryInfos": [
+          {"traceId": "CANARY_FAILED_TRACE"},
+          {"usage": {"model": "MODEL_PLACEHOLDER_M37", "inputTokens": "3300", "outputTokens": "200", "cacheReadTokens": "12000",
+                     "thinkingOutputTokens": "80", "apiProvider": "API_PROVIDER_GOOGLE_GEMINI", "responseId": "resp_fixture_a2_retry1"}},
+          {"usage": {"model": "MODEL_PLACEHOLDER_M37", "inputTokens": "3300", "outputTokens": "300", "cacheReadTokens": "12000",
+                     "thinkingOutputTokens": "120", "apiProvider": "API_PROVIDER_GOOGLE_GEMINI", "responseId": "resp_fixture_a2_retry2"}}
+        ],
+        "responseModel": "gemini-3.1-pro-high"
+      }
+    },
+    {
+      "stepIndices": [6],
+      "chatModel": {
+        "usage": {
+          "model": "MODEL_PLACEHOLDER_M18",
+          "inputTokens": "3082",
+          "outputTokens": "266",
+          "cacheReadTokens": "12215",
+          "thinkingOutputTokens": "31",
+          "apiProvider": "API_PROVIDER_GOOGLE_GEMINI",
+          "responseId": "resp_fixture_a3"
+        },
+        "chatStartMetadata": {"createdAt": "2026-11-30T09:02:00Z"},
+        "retryInfos": [{}]
+      }
+    },
+    {
+      "stepIndices": [7],
+      "chatModel": {
+        "usage": {"model": "MODEL_PLACEHOLDER_M18", "inputTokens": 1000, "outputTokens": 10, "apiProvider": "API_PROVIDER_GOOGLE_GEMINI", "messageId": "msg_fixture_a4"},
+        "chatStartMetadata": {"createdAt": "2026-11-30T09:03:00Z"}
+      }
+    },
+    {
+      "stepIndices": [9, 10],
+      "chatModel": {
+        "usage": {"model": "MODEL_PLACEHOLDER_M18", "inputTokens": "900", "outputTokens": "9", "apiProvider": "API_PROVIDER_GOOGLE_GEMINI"},
+        "chatStartMetadata": {"createdAt": "2026-11-30T09:04:00Z"}
+      }
+    },
+    {
+      "stepIndices": [11],
+      "plannerConfig": {"toolConfig": {"runCommand": {"CANARY_COMMAND_CONFIG": true}}}
+    },
+    {
+      "stepIndices": [12],
+      "chatModel": {
+        "usage": {"model": "MODEL_PLACEHOLDER_M18", "apiProvider": "API_PROVIDER_GOOGLE_GEMINI"},
+        "chatStartMetadata": {"createdAt": "2026-11-30T09:05:00Z"},
+        "retryInfos": [{"traceId": "CANARY_ZERO_TRACE"}]
+      }
+    }
+  ]
+}

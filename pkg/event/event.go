@@ -7,14 +7,15 @@ type Source string
 
 // Sources. A local source is read by the collector; an api source is imported by the server.
 const (
-	SourceClaudeCodeLocal Source = "claude_code_local"
-	SourceCodexLocal      Source = "codex_local"
-	SourceGeminiCLILocal  Source = "gemini_cli_local"
-	SourceOpenCodeLocal   Source = "opencode_local"
-	SourceAnthropicAPI    Source = "anthropic_api"
-	SourceCursorAPI       Source = "cursor_api"
-	SourceCopilotAPI      Source = "copilot_api"
-	SourceOpenAIAPI       Source = "openai_api"
+	SourceClaudeCodeLocal  Source = "claude_code_local"
+	SourceCodexLocal       Source = "codex_local"
+	SourceGeminiCLILocal   Source = "gemini_cli_local"
+	SourceOpenCodeLocal    Source = "opencode_local"
+	SourceAntigravityLocal Source = "antigravity_local"
+	SourceAnthropicAPI     Source = "anthropic_api"
+	SourceCursorAPI        Source = "cursor_api"
+	SourceCopilotAPI       Source = "copilot_api"
+	SourceOpenAIAPI        Source = "openai_api"
 )
 
 // Tool is the AI coding tool the usage belongs to.
@@ -22,13 +23,14 @@ type Tool string
 
 // Tools.
 const (
-	ToolClaudeCode Tool = "claude_code"
-	ToolCodex      Tool = "codex"
-	ToolGeminiCLI  Tool = "gemini_cli"
-	ToolOpenCode   Tool = "opencode"
-	ToolCursor     Tool = "cursor"
-	ToolCopilot    Tool = "copilot"
-	ToolOther      Tool = "other"
+	ToolClaudeCode  Tool = "claude_code"
+	ToolCodex       Tool = "codex"
+	ToolGeminiCLI   Tool = "gemini_cli"
+	ToolOpenCode    Tool = "opencode"
+	ToolAntigravity Tool = "antigravity"
+	ToolCursor      Tool = "cursor"
+	ToolCopilot     Tool = "copilot"
+	ToolOther       Tool = "other"
 )
 
 // Origin says whether an event came from a developer machine or a vendor API.
@@ -79,10 +81,11 @@ var sourceInfo = map[Source]struct {
 	origin Origin
 	tools  []Tool
 }{
-	SourceClaudeCodeLocal: {OriginLocal, []Tool{ToolClaudeCode}},
-	SourceCodexLocal:      {OriginLocal, []Tool{ToolCodex}},
-	SourceGeminiCLILocal:  {OriginLocal, []Tool{ToolGeminiCLI}},
-	SourceOpenCodeLocal:   {OriginLocal, []Tool{ToolOpenCode}},
+	SourceClaudeCodeLocal:  {OriginLocal, []Tool{ToolClaudeCode}},
+	SourceCodexLocal:       {OriginLocal, []Tool{ToolCodex}},
+	SourceGeminiCLILocal:   {OriginLocal, []Tool{ToolGeminiCLI}},
+	SourceOpenCodeLocal:    {OriginLocal, []Tool{ToolOpenCode}},
+	SourceAntigravityLocal: {OriginLocal, []Tool{ToolAntigravity}},
 	// Anthropic usage counts as claude_code only when it comes from Claude Code analytics.
 	SourceAnthropicAPI: {OriginAPI, []Tool{ToolClaudeCode, ToolOther}},
 	SourceCursorAPI:    {OriginAPI, []Tool{ToolCursor}},
