@@ -17,13 +17,18 @@ import (
 	"github.com/tokenkitty/tokenkitty/server/internal/store"
 )
 
-const adminUsage = `Manage enrollment codes and devices. Uses the same environment as the server.
+const adminUsage = `Manage enrollment codes, devices and dashboard users. Uses the same environment as the server.
 
 Usage:
   tokenkitty-server admin create-enroll-code [--uses 1] [--expires 7d] [--label text]
       Create a code that lets collectors enroll. --uses 0 means unlimited until it expires.
   tokenkitty-server admin list-devices
   tokenkitty-server admin revoke-device <device-id>
+  tokenkitty-server admin create-user --email <email> [--role viewer]
+      Create a dashboard account and print its password. Roles: admin, viewer, self.
+  tokenkitty-server admin reset-password --email <email>
+      Set a new password, print it, and sign the account out everywhere.
+  tokenkitty-server admin list-users
 `
 
 func admin(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer) int {
@@ -35,6 +40,9 @@ func admin(ctx context.Context, args []string, getenv func(string) string, stdou
 		"create-enroll-code": createEnrollCode,
 		"list-devices":       listDevices,
 		"revoke-device":      revokeDevice,
+		"create-user":        createUser,
+		"reset-password":     resetPassword,
+		"list-users":         listUsers,
 	}
 	cmd, ok := cmds[args[0]]
 	if !ok {
@@ -149,6 +157,85 @@ func revokeDevice(ctx context.Context, s *store.Store, args []string, out io.Wri
 	}
 	fmt.Fprintf(out, "Revoked device %s. Its token no longer works.\n", args[0])
 	return nil
+}
+
+func createUser(ctx context.Context, s *store.Store, args []string, out io.Writer) error {
+	fs := flag.NewFlagSet("create-user", flag.ContinueOnError)
+	fs.SetOutput(out)
+	email := fs.String("email", "", "the account's email address (required)")
+	role := fs.String("role", store.RoleViewer, "admin (everything), viewer (all reports) or self (only their own usage)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	addr, err := adminEmail(*email)
+	if err != nil {
+		return err
+	}
+	if !store.ValidRole(*role) {
+		return fmt.Errorf("invalid --role %q: use admin, viewer or self", *role)
+	}
+	pw := auth.NewPassword()
+	if _, err := s.CreateUser(ctx, addr, *role, auth.HashPassword(pw)); errors.Is(err, store.ErrExists) {
+		return fmt.Errorf("an account for %s already exists; use reset-password to give it a new password", addr)
+	} else if err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "Created %s account %s.\nPassword: %s\n\nIt is shown only once; pass it on safely.\n", *role, addr, pw)
+	return nil
+}
+
+func resetPassword(ctx context.Context, s *store.Store, args []string, out io.Writer) error {
+	fs := flag.NewFlagSet("reset-password", flag.ContinueOnError)
+	fs.SetOutput(out)
+	email := fs.String("email", "", "the account's email address (required)")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	addr, err := adminEmail(*email)
+	if err != nil {
+		return err
+	}
+	pw := auth.NewPassword()
+	if err := s.SetPassword(ctx, addr, auth.HashPassword(pw)); errors.Is(err, store.ErrNotFound) {
+		return fmt.Errorf("no account for %s", addr)
+	} else if err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "New password for %s: %s\n\nIt is shown only once. The account was signed out everywhere.\n", addr, pw)
+	return nil
+}
+
+func listUsers(ctx context.Context, s *store.Store, _ []string, out io.Writer) error {
+	users, err := s.ListUsers(ctx)
+	if err != nil {
+		return err
+	}
+	if len(users) == 0 {
+		fmt.Fprintln(out, "No dashboard accounts yet. Create one with: tokenkitty-server admin create-user --email <email> --role admin")
+		return nil
+	}
+	tw := tabwriter.NewWriter(out, 0, 0, 2, ' ', 0)
+	fmt.Fprintln(tw, "EMAIL\tROLE\tLINKED PERSON")
+	for _, u := range users {
+		linked := "no"
+		if u.PersonID != "" {
+			linked = "yes"
+		}
+		fmt.Fprintf(tw, "%s\t%s\t%s\n", u.Email, u.Role, linked)
+	}
+	return tw.Flush()
+}
+
+// adminEmail checks and lowercases an --email value.
+func adminEmail(s string) (string, error) {
+	s = strings.ToLower(strings.TrimSpace(s))
+	if s == "" {
+		return "", errors.New("--email is required")
+	}
+	if local, domain, ok := strings.Cut(s, "@"); !ok || local == "" || !strings.Contains(domain, ".") || strings.ContainsAny(s, " \t\r\n") {
+		return "", fmt.Errorf("--email %q is not an email address", s)
+	}
+	return s, nil
 }
 
 // parseLifetime reads "7d" or "12h".

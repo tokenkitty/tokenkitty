@@ -22,16 +22,19 @@ func TestLoadDefaults(t *testing.T) {
 
 func TestLoadValues(t *testing.T) {
 	c, err := Load(env(map[string]string{
-		"DATABASE_URL":            "postgres://db/tk",
-		"TOKENKITTY_LISTEN_ADDR":  "127.0.0.1:9000",
-		"TOKENKITTY_ORG_NAME":     "Acme",
-		"TOKENKITTY_REPORTING_TZ": "Africa/Addis_Ababa",
-		"TOKENKITTY_LOG_LEVEL":    "debug",
+		"DATABASE_URL":              "postgres://db/tk",
+		"TOKENKITTY_LISTEN_ADDR":    "127.0.0.1:9000",
+		"TOKENKITTY_ORG_NAME":       "Acme",
+		"TOKENKITTY_REPORTING_TZ":   "Africa/Addis_Ababa",
+		"TOKENKITTY_LOG_LEVEL":      "debug",
+		"TOKENKITTY_ADMIN_EMAIL":    " Admin@Example.com ",
+		"TOKENKITTY_ADMIN_PASSWORD": " spaces are kept ",
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.ListenAddr != "127.0.0.1:9000" || c.OrgName != "Acme" || c.ReportingTZ != "Africa/Addis_Ababa" || c.LogLevel != slog.LevelDebug {
+	if c.ListenAddr != "127.0.0.1:9000" || c.OrgName != "Acme" || c.ReportingTZ != "Africa/Addis_Ababa" || c.LogLevel != slog.LevelDebug ||
+		c.AdminEmail != "admin@example.com" || c.AdminPassword != " spaces are kept " {
 		t.Errorf("config = %+v", c)
 	}
 }
@@ -47,6 +50,10 @@ func TestLoadErrors(t *testing.T) {
 		{"local zone", map[string]string{"DATABASE_URL": "x", "TOKENKITTY_REPORTING_TZ": "Local"}, []string{"TOKENKITTY_REPORTING_TZ"}},
 		{"bad level", map[string]string{"DATABASE_URL": "x", "TOKENKITTY_LOG_LEVEL": "loud"}, []string{"TOKENKITTY_LOG_LEVEL"}},
 		{"long org name", map[string]string{"DATABASE_URL": "x", "TOKENKITTY_ORG_NAME": strings.Repeat("a", 201)}, []string{"TOKENKITTY_ORG_NAME"}},
+		{"admin email only", map[string]string{"DATABASE_URL": "x", "TOKENKITTY_ADMIN_EMAIL": "a@example.com"}, []string{"TOKENKITTY_ADMIN_PASSWORD"}},
+		{"admin password only", map[string]string{"DATABASE_URL": "x", "TOKENKITTY_ADMIN_PASSWORD": "long enough pass"}, []string{"TOKENKITTY_ADMIN_EMAIL"}},
+		{"bad admin email", map[string]string{"DATABASE_URL": "x", "TOKENKITTY_ADMIN_EMAIL": "admin", "TOKENKITTY_ADMIN_PASSWORD": "long enough pass"}, []string{"TOKENKITTY_ADMIN_EMAIL"}},
+		{"short admin password", map[string]string{"DATABASE_URL": "x", "TOKENKITTY_ADMIN_EMAIL": "a@example.com", "TOKENKITTY_ADMIN_PASSWORD": "short"}, []string{"TOKENKITTY_ADMIN_PASSWORD", "12"}},
 		{"several at once", map[string]string{"TOKENKITTY_LOG_LEVEL": "loud"}, []string{"DATABASE_URL", "TOKENKITTY_LOG_LEVEL"}},
 	}
 	for _, tt := range tests {

@@ -13,6 +13,7 @@ import (
 	"github.com/tokenkitty/tokenkitty/internal/buildinfo"
 	"github.com/tokenkitty/tokenkitty/pricing"
 	"github.com/tokenkitty/tokenkitty/server/internal/api"
+	"github.com/tokenkitty/tokenkitty/server/internal/auth"
 	"github.com/tokenkitty/tokenkitty/server/internal/config"
 	"github.com/tokenkitty/tokenkitty/server/internal/store"
 	"github.com/tokenkitty/tokenkitty/server/webui"
@@ -95,6 +96,9 @@ func serve(ctx context.Context, getenv func(string) string, logOut io.Writer) er
 	}
 
 	st := store.New(db, org.ID, pricing.Default())
+	if err := bootstrapAdmin(ctx, st, cfg, logger); err != nil {
+		return err
+	}
 	srv := &http.Server{
 		Addr: cfg.ListenAddr,
 		Handler: api.NewHandler(api.Options{
@@ -103,6 +107,7 @@ func serve(ctx context.Context, getenv func(string) string, logOut io.Writer) er
 			Web:     webui.FS(),
 			Devices: st,
 			Ingest:  st,
+			Users:   st,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,
@@ -127,6 +132,30 @@ func serve(ctx context.Context, getenv func(string) string, logOut io.Writer) er
 	}
 	if err := <-errc; err != nil && !errors.Is(err, http.ErrServerClosed) {
 		return err
+	}
+	return nil
+}
+
+// bootstrapAdmin creates the first dashboard admin from the environment when
+// there are no accounts yet, and otherwise explains how to get one.
+func bootstrapAdmin(ctx context.Context, st *store.Store, cfg config.Config, logger *slog.Logger) error {
+	if cfg.AdminEmail != "" {
+		created, err := st.BootstrapAdmin(ctx, cfg.AdminEmail, auth.HashPassword(cfg.AdminPassword))
+		if err != nil {
+			return fmt.Errorf("create admin account: %w", err)
+		}
+		if created {
+			logger.Info("created the first admin account from TOKENKITTY_ADMIN_EMAIL", "email", cfg.AdminEmail)
+		}
+		return nil
+	}
+	users, err := st.ListUsers(ctx)
+	if err != nil {
+		return err
+	}
+	if len(users) == 0 {
+		logger.Warn("no dashboard accounts yet: set TOKENKITTY_ADMIN_EMAIL and TOKENKITTY_ADMIN_PASSWORD and restart, " +
+			"or run: tokenkitty-server admin create-user --email <email> --role admin")
 	}
 	return nil
 }

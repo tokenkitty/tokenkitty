@@ -104,13 +104,22 @@ jobs:
 
       - name: Start the stack
         run: |
-          sed "s/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" deploy/.env.example > deploy/.env
+          sed -e "s/^POSTGRES_PASSWORD=$/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" \
+            -e "s/^TOKENKITTY_ADMIN_EMAIL=$/TOKENKITTY_ADMIN_EMAIL=admin@example.com/" \
+            -e "s/^TOKENKITTY_ADMIN_PASSWORD=$/TOKENKITTY_ADMIN_PASSWORD=ci-admin-password/" \
+            deploy/.env.example > deploy/.env
           docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build --wait --wait-timeout 300
 
       - name: Check the server is ready and serves the dashboard
         run: |
           curl --fail --silent --show-error http://127.0.0.1:8080/readyz
           curl --fail --silent --show-error http://127.0.0.1:8080/ | grep -q '<div id="root">'
+
+      - name: Sign in as the admin created on first start
+        run: |
+          curl --fail --silent --show-error --cookie-jar jar.txt -H 'Content-Type: application/json' \
+            -d '{"email":"admin@example.com","password":"ci-admin-password"}' http://127.0.0.1:8080/api/v1/auth/login
+          curl --fail --silent --show-error --cookie jar.txt http://127.0.0.1:8080/api/v1/me | grep -q '"role":"admin"'
 
       - name: Show logs
         if: always()

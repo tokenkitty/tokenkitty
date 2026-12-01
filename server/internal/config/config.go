@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 	_ "time/tzdata" // IANA zone names work in minimal container images too
+
+	"github.com/tokenkitty/tokenkitty/server/internal/auth"
 )
 
 // Config holds the server settings.
@@ -23,6 +25,11 @@ type Config struct {
 	ReportingTZ string
 	// LogLevel is debug, info, warn or error (TOKENKITTY_LOG_LEVEL, default info).
 	LogLevel slog.Level
+	// AdminEmail and AdminPassword create the first dashboard admin when no
+	// account exists yet (TOKENKITTY_ADMIN_EMAIL, TOKENKITTY_ADMIN_PASSWORD).
+	// They are ignored once any account exists. Set both or neither.
+	AdminEmail    string
+	AdminPassword string
 }
 
 // Load reads the configuration through getenv (os.Getenv in production).
@@ -39,6 +46,9 @@ func Load(getenv func(string) string) (Config, error) {
 		ListenAddr:  get("TOKENKITTY_LISTEN_ADDR", ":8080"),
 		OrgName:     get("TOKENKITTY_ORG_NAME", "Tokenkitty"),
 		ReportingTZ: get("TOKENKITTY_REPORTING_TZ", "UTC"),
+		AdminEmail:  strings.ToLower(get("TOKENKITTY_ADMIN_EMAIL", "")),
+		// not trimmed: spaces may be part of a password
+		AdminPassword: getenv("TOKENKITTY_ADMIN_PASSWORD"),
 	}
 
 	var errs []error
@@ -53,6 +63,16 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	if len(c.OrgName) > 200 {
 		errs = append(errs, errors.New("TOKENKITTY_ORG_NAME is longer than 200 characters"))
+	}
+	switch {
+	case (c.AdminEmail == "") != (c.AdminPassword == ""):
+		errs = append(errs, errors.New("set both TOKENKITTY_ADMIN_EMAIL and TOKENKITTY_ADMIN_PASSWORD, or neither"))
+	case c.AdminEmail != "" && (!strings.Contains(c.AdminEmail, "@") || strings.ContainsAny(c.AdminEmail, " \t\r\n")):
+		errs = append(errs, errors.New("TOKENKITTY_ADMIN_EMAIL is not an email address"))
+	case c.AdminPassword != "":
+		if err := auth.CheckPasswordPolicy(c.AdminPassword); err != nil {
+			errs = append(errs, fmt.Errorf("TOKENKITTY_ADMIN_PASSWORD: %w", err))
+		}
 	}
 	return c, errors.Join(errs...)
 }
