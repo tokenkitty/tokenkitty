@@ -17,6 +17,8 @@ func TestDefaultTable(t *testing.T) {
 	for _, m := range []string{
 		"claude-opus-5-5", "claude-opus-5", "claude-opus-4-8", "claude-opus-4-7", "claude-opus-4-6",
 		"claude-sonnet-5-5", "claude-sonnet-5", "claude-haiku-5-5", "claude-haiku-4-5-20251001",
+		// every model seen in real Codex logs during testing
+		"gpt-5.4", "gpt-5.4-mini", "gpt-5.5", "gpt-5.6-sol", "gpt-5.6-luna", "gpt-5.6-terra", "gpt-6-sol", "gpt-6-luna", "gpt-6.1-sol",
 	} {
 		if !tbl.Has(m) {
 			t.Errorf("no price for %s", m)
@@ -71,6 +73,10 @@ func TestEstimate(t *testing.T) {
 		// prompt 50k + 60k = 110k > 100k: long prices $0.50 / $0.05
 		{"haiku 5.5 long prompt", "claude-haiku-5-5", event.Tokens{Input: 50_000, CacheRead: 60_000}, 25_000 + 3000},
 		{"haiku 5.5 exactly at threshold", "claude-haiku-5-5", event.Tokens{Input: 100_000}, 10_000},
+		// gpt-5.4: 200K uncached + 70K cached = 270K <= 272K: $2.50 / $0.25 per MTok
+		{"gpt-5.4 short prompt", "gpt-5.4", event.Tokens{Input: 200_000, CacheRead: 70_000, Output: 1000}, 500_000 + 17_500 + 15_000},
+		// 200K + 80K = 280K > 272K: long-context $5 / $0.50 / $22.50
+		{"gpt-5.4 long prompt", "gpt-5.4", event.Tokens{Input: 200_000, CacheRead: 80_000, Output: 1000}, 1_000_000 + 40_000 + 22_500},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

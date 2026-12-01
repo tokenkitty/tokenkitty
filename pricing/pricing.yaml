@@ -14,10 +14,11 @@
 # Estimates use first-party API list prices. They are not a bill: subscription
 # plans, batch and fast mode, regional pricing and negotiated discounts differ.
 
-snapshot: "2026-11-30"
+snapshot: "2026-12-01"
 
 sources:
   anthropic: https://platform.claude.com/docs/en/about-claude/pricing
+  openai: https://developers.openai.com/api/docs/pricing
 
 models:
   # --- Anthropic (checked 2026-11-30) ---
@@ -51,3 +52,50 @@ models:
         cache_read: "0.01"
         long_context: {threshold_tokens: 100000, input: "0.50", output: "2.50", cache_write_5m: "0.625", cache_write_1h: "1", cache_read: "0.05"}
   - {model: claude-haiku-4-5, provider: anthropic, prices: [{input: "1", output: "5", cache_write_5m: "1.25", cache_write_1h: "2", cache_read: "0.10"}]}
+
+  # --- OpenAI, Standard tier (checked 2026-12-01) ---
+  # "Cached input" maps to cache_read. Where the page lists cache writes, its
+  # "30m write" maps to cache_write_5m and "12h write" to cache_write_1h; where it
+  # lists none, cache writes are priced as normal input. Long context means more
+  # than 272K input tokens (input + cached input + cache writes).
+  - model: gpt-5.4
+    provider: openai
+    prices:
+      - {input: "2.50", output: "15", cache_write_5m: "2.50", cache_write_1h: "2.50", cache_read: "0.25",
+         long_context: {threshold_tokens: 272000, input: "5", output: "22.50", cache_write_5m: "5", cache_write_1h: "5", cache_read: "0.50"}}
+  - {model: gpt-5.4-mini, provider: openai, prices: [{input: "0.75", output: "4.50", cache_write_5m: "0.75", cache_write_1h: "0.75", cache_read: "0.075"}]}
+  - model: gpt-5.5
+    provider: openai
+    prices:
+      - {input: "5", output: "30", cache_write_5m: "5", cache_write_1h: "5", cache_read: "0.50",
+         long_context: {threshold_tokens: 272000, input: "10", output: "45", cache_write_5m: "10", cache_write_1h: "10", cache_read: "1"}}
+  - model: gpt-5.6-sol
+    provider: openai
+    prices:
+      - {input: "5", output: "30", cache_write_5m: "6.25", cache_write_1h: "12.50", cache_read: "0.50",
+         long_context: {threshold_tokens: 272000, input: "10", output: "45", cache_write_5m: "6.25", cache_write_1h: "12.50", cache_read: "1"}}
+  - model: gpt-5.6-terra
+    provider: openai
+    prices:
+      - {input: "2", output: "12", cache_write_5m: "2.50", cache_write_1h: "5", cache_read: "0.20",
+         long_context: {threshold_tokens: 272000, input: "4", output: "18", cache_write_5m: "2.50", cache_write_1h: "5", cache_read: "0.40"}}
+  - model: gpt-5.6-luna
+    provider: openai
+    prices:
+      - {input: "0.20", output: "1.20", cache_write_5m: "0.25", cache_write_1h: "0.50", cache_read: "0.02",
+         long_context: {threshold_tokens: 272000, input: "0.40", output: "1.80", cache_write_5m: "0.25", cache_write_1h: "0.50", cache_read: "0.04"}}
+  - model: gpt-6-sol
+    provider: openai
+    prices:
+      - {input: "2", output: "10", cache_write_5m: "2.50", cache_write_1h: "5", cache_read: "0.20",
+         long_context: {threshold_tokens: 272000, input: "4", output: "15", cache_write_5m: "2.50", cache_write_1h: "5", cache_read: "0.40"}}
+  - model: gpt-6-luna
+    provider: openai
+    prices:
+      - {input: "0.10", output: "0.50", cache_write_5m: "0.125", cache_write_1h: "0.25", cache_read: "0.01",
+         long_context: {threshold_tokens: 272000, input: "0.20", output: "0.75", cache_write_5m: "0.125", cache_write_1h: "0.25", cache_read: "0.02"}}
+  - model: gpt-6.1-sol
+    provider: openai
+    prices:
+      - {input: "2", output: "10", cache_write_5m: "2.50", cache_write_1h: "5", cache_read: "0.10",
+         long_context: {threshold_tokens: 272000, input: "4", output: "15", cache_write_5m: "2.50", cache_write_1h: "5", cache_read: "0.20"}}
