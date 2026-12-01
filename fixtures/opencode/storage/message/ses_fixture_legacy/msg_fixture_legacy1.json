@@ -1,0 +1,14 @@
+{
+  "id": "msg_fixture_legacy1",
+  "sessionID": "ses_fixture_legacy",
+  "role": "assistant",
+  "time": {"created": 1755000000000, "completed": 1755000003000},
+  "modelID": "minimax-m2.5-free",
+  "providerID": "opencode",
+  "mode": "build",
+  "path": {"cwd": "/home/dev/CANARY_PATH_legacy", "root": "/"},
+  "summary": {"title": "CANARY_LEGACY_SUMMARY"},
+  "cost": 0,
+  "tokens": {"total": 2600, "input": 600, "output": 0, "reasoning": 0, "cache": {"read": 2000, "write": 0}},
+  "finish": "tool-calls"
+}

@@ -1,0 +1,16 @@
+{
+  "id": "msg_fixture_old1",
+  "sessionID": "ses_fixture_old",
+  "role": "assistant",
+  "time": {"created": 1760000001000, "completed": 1760000002000},
+  "parentID": "msg_fixture_old_user",
+  "modelID": "nemotron-3-super-free",
+  "providerID": "opencode",
+  "mode": "build",
+  "agent": "build",
+  "path": {"cwd": "/home/dev/CANARY_PATH_old", "root": "/"},
+  "cost": 0,
+  "tokens": {"total": 4300, "input": 2000, "output": 300, "reasoning": 100, "cache": {"read": 2000, "write": 0}},
+  "finish": "stop",
+  "system": ["CANARY_FILE_SYSTEM_PROMPT"]
+}
