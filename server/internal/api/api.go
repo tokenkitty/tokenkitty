@@ -23,6 +23,8 @@ type Options struct {
 	Devices DeviceStore
 	// Ingest stores events from collectors. Mounted only together with Devices.
 	Ingest IngestStore
+	// Users serves dashboard sign-in. If nil, those endpoints are not mounted.
+	Users UserStore
 }
 
 // NewHandler returns the server's root HTTP handler.
@@ -48,11 +50,29 @@ func NewHandler(o Options) http.Handler {
 			mux.HandleFunc("POST /api/v1/ingest/events", requireDevice(o, ingestHandler(o)))
 		}
 	}
+	if o.Users != nil {
+		limit := newLoginLimiter()
+		mux.HandleFunc("POST /api/v1/auth/login", loginHandler(o, limit))
+		mux.HandleFunc("POST /api/v1/auth/logout", logoutHandler(o))
+		mux.HandleFunc("GET /api/v1/me", requireUser(o, meHandler))
+	}
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
 		writeError(w, http.StatusNotFound, "not_found", "no such endpoint")
 	})
 	mux.Handle("/", webHandler(o.Web))
-	return logRequests(o.Logger, securityHeaders(mux))
+	return logRequests(o.Logger, securityHeaders(crossOrigin(mux)))
+}
+
+// crossOrigin refuses state-changing requests (POST, PATCH, DELETE...) that a
+// browser sends from another site, so a session cookie cannot be used for
+// cross-site request forgery. Requests without browser headers, such as the
+// collector's, are not affected.
+func crossOrigin(next http.Handler) http.Handler {
+	p := http.NewCrossOriginProtection()
+	p.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeError(w, http.StatusForbidden, "cross_origin", "cross-origin request refused")
+	}))
+	return p.Handler(next)
 }
 
 // webHandler serves the dashboard and falls back to index.html for app routes.
@@ -88,6 +108,9 @@ func securityHeaders(next http.Handler) http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "no-referrer")
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			h.Set("Cache-Control", "no-store")
+		}
 		next.ServeHTTP(w, r)
 	})
 }
