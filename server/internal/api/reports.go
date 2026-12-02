@@ -200,6 +200,12 @@ func summaryHandler(o Options) http.HandlerFunc {
 		out["sessions"] = cur.Sessions
 		out["active_people"] = cur.ActivePeople
 		out["unpriced_events"] = cur.UnpricedEvents
+		out["cost_plan_fees_usd"] = cur.CostPlanFeesUSD
+		unpriced := cur.UnpricedPlans
+		if unpriced == nil {
+			unpriced = []string{}
+		}
+		out["unpriced_plans"] = unpriced
 		out["previous"] = map[string]any{
 			"from": prevFilter.From, "to": prevFilter.To,
 			"cost_real_usd": prev.CostRealUSD, "cost_api_equivalent_usd": prev.CostAPIEquivalentUSD,

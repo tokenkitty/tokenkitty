@@ -54,6 +54,12 @@ type Totals struct {
 	ActivePeople   int64
 	// UnpricedEvents counts events with no vendor cost and no known price.
 	UnpricedEvents int64
+	// CostPlanFeesUSD is the part of CostRealUSD that is subscription or seat
+	// plan fees (D44).
+	CostPlanFeesUSD string
+	// UnpricedPlans names plans used in the range whose price is unknown, so
+	// their fees are missing from the totals.
+	UnpricedPlans []string
 }
 
 // Tokens are summed token counts. Reasoning is part of Output.
@@ -111,6 +117,7 @@ func (s *Store) Summary(ctx context.Context, f Filter) (Totals, error) {
 	err := s.db.QueryRow(ctx, `
 		SELECT round(coalesce(sum(e.cost_usd) FILTER (WHERE NOT e.is_api_equivalent), 0), 6)::text,
 		       round(coalesce(sum(e.cost_usd) FILTER (WHERE e.is_api_equivalent), 0), 6)::text,
+		       round(coalesce(sum(e.cost_usd) FILTER (WHERE e.cost_basis = 'plan_fee'), 0), 6)::text,
 		       CASE WHEN sum(e.cost_usd) FILTER (WHERE NOT e.is_api_equivalent) > 0 THEN
 		         round(coalesce(sum(e.cost_usd) FILTER (WHERE NOT e.is_api_equivalent AND e.cost_basis = 'local_estimated'), 0)
 		           / sum(e.cost_usd) FILTER (WHERE NOT e.is_api_equivalent), 4)::float8 END,
@@ -118,7 +125,7 @@ func (s *Store) Summary(ctx context.Context, f Filter) (Totals, error) {
 		       coalesce(sum(e.cache_read_tokens), 0), coalesce(sum(e.cache_write_tokens), 0),
 		       coalesce(sum(e.reasoning_tokens), 0),
 		       count(DISTINCT e.person_key)`+effectiveFrom, args...).
-		Scan(&t.CostRealUSD, &t.CostAPIEquivalentUSD, &t.EstimatedShare,
+		Scan(&t.CostRealUSD, &t.CostAPIEquivalentUSD, &t.CostPlanFeesUSD, &t.EstimatedShare,
 			&t.Tokens.Input, &t.Tokens.Output, &t.Tokens.CacheRead, &t.Tokens.CacheWrite, &t.Tokens.Reasoning, &t.ActivePeople)
 	if err != nil {
 		return t, fmt.Errorf("summary: %w", err)
@@ -140,6 +147,22 @@ func (s *Store) Summary(ctx context.Context, f Filter) (Totals, error) {
 		  AND ($9::text[] IS NULL OR u.billing_mode = ANY($9))`, args...).Scan(&t.UnpricedEvents)
 	if err != nil {
 		return t, fmt.Errorf("summary unpriced: %w", err)
+	}
+	err = s.db.QueryRow(ctx, `
+		SELECT coalesce(array_agg(DISTINCT pu.plan ORDER BY pu.plan), '{}')
+		FROM plan_usage pu
+		JOIN actors a ON a.id = pu.actor_id
+		LEFT JOIN people p ON p.id = a.person_id
+		WHERE pu.org_id = $1 AND pu.event_count > 0
+		  AND pu.month <= $3::date AND pu.month + interval '1 month' > $2::date
+		  AND ($4::text[] IS NULL OR pu.tool = ANY($4))
+		  AND ($5::text[] IS NULL OR p.team_id::text = ANY($5))
+		  AND ($6::text[] IS NULL OR coalesce(a.person_id::text, 'actor:' || a.id::text) = ANY($6))
+		  AND ($7::text[] IS NULL OR pu.billing_mode = ANY($7))
+		  AND NOT EXISTS (SELECT 1 FROM plan_prices pp WHERE pp.plan = pu.plan AND pp.effective_from <= pu.month)`,
+		args[0], args[1], args[2], args[3], args[4], args[5], args[8]).Scan(&t.UnpricedPlans)
+	if err != nil {
+		return t, fmt.Errorf("summary unpriced plans: %w", err)
 	}
 	return t, nil
 }
