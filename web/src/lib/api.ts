@@ -1,0 +1,114 @@
+// Client for the Tokenkitty API. Money values are decimal strings with six
+// places, exactly as the server sends them.
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+
+  constructor(status: number, code: string, message: string) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.code = code;
+  }
+}
+
+/** Calls the API on the same origin, with the session cookie. */
+export async function api<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const headers: Record<string, string> = { Accept: "application/json" };
+  if (init.body !== undefined) {
+    headers["Content-Type"] = "application/json";
+  }
+  const res = await fetch(path, { credentials: "same-origin", ...init, headers });
+  if (!res.ok) {
+    let code = `http_${res.status}`;
+    let message = res.statusText || "request failed";
+    try {
+      const body = (await res.json()) as { error?: { code?: string; message?: string } };
+      code = body.error?.code ?? code;
+      message = body.error?.message ?? message;
+    } catch {
+      // not a JSON error body
+    }
+    throw new ApiError(res.status, code, message);
+  }
+  if (res.status === 204) {
+    return undefined as T;
+  }
+  return (await res.json()) as T;
+}
+
+export type Role = "admin" | "viewer" | "self";
+
+export interface Me {
+  user: { id: string; email: string; role: Role; person_id: string | null };
+  org?: { name: string; reporting_tz: string };
+}
+
+export interface Tokens {
+  input: number;
+  output: number;
+  cache_read: number;
+  cache_write: number;
+  reasoning: number;
+}
+
+/** Fields every report response repeats. */
+export interface ReportRange {
+  from: string;
+  to: string;
+  reporting_tz: string;
+  boundary_warning: boolean;
+}
+
+export interface Summary extends ReportRange {
+  cost_real_usd: string;
+  cost_api_equivalent_usd: string;
+  cost_estimated_share: number | null;
+  tokens: Tokens;
+  sessions: number;
+  active_people: number;
+  unpriced_events: number;
+  previous: {
+    from: string;
+    to: string;
+    cost_real_usd: string;
+    cost_api_equivalent_usd: string;
+    tokens: Tokens;
+    sessions: number;
+    active_people: number;
+  };
+}
+
+export type Dimension = "person" | "team" | "repo" | "model" | "tool";
+
+export interface Point {
+  period: string;
+  key: string;
+  label: string;
+  cost_real_usd: string;
+  cost_api_equivalent_usd: string;
+  tokens: Tokens;
+}
+
+export interface Timeseries extends ReportRange {
+  interval: "day" | "week";
+  group_by: Dimension | "";
+  points: Point[];
+}
+
+export interface BreakdownRow {
+  key: string;
+  label: string;
+  cost_real_usd: string;
+  cost_api_equivalent_usd: string;
+  share: number;
+  tokens: Tokens;
+  sessions: number;
+}
+
+export interface Breakdown extends ReportRange {
+  dimension: Dimension;
+  rows: BreakdownRow[];
+  total: { cost_real_usd: string; cost_api_equivalent_usd: string };
+}

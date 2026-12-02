@@ -1,0 +1,79 @@
+// Display formatting. Values are rounded for reading only; sums are done by the server.
+
+const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const usdSmall = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", minimumFractionDigits: 4, maximumFractionDigits: 4 });
+const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 });
+const whole = new Intl.NumberFormat("en-US");
+
+/** Formats a money string such as "1234.500000" as "$1,234.50"; amounts under a cent keep 4 places. */
+export function formatUSD(amount: string | number): string {
+  const n = typeof amount === "number" ? amount : Number(amount);
+  if (!Number.isFinite(n)) return "–";
+  if (n !== 0 && Math.abs(n) < 0.01) return usdSmall.format(n);
+  return usd.format(n);
+}
+
+/** Compact axis labels: $0, $12, $1.2K. */
+export function formatUSDAxis(n: number): string {
+  if (Math.abs(n) >= 1000) return `$${compact.format(n)}`;
+  return `$${Number.isInteger(n) ? n : n.toFixed(2)}`;
+}
+
+export function formatCount(n: number): string {
+  return Math.abs(n) >= 10_000 ? compact.format(n) : whole.format(n);
+}
+
+export function formatPercent(share: number): string {
+  const p = share * 100;
+  if (p > 0 && p < 0.1) return "<0.1%";
+  return `${p >= 10 || p === 0 ? Math.round(p) : p.toFixed(1)}%`;
+}
+
+/** Change from `prev` to `cur`, e.g. "+12%" or "−8%"; null when there was nothing before. */
+export function formatChange(cur: number, prev: number): string | null {
+  if (prev === 0) return null;
+  const pct = ((cur - prev) / prev) * 100;
+  if (Math.abs(pct) < 0.5) return "±0%";
+  const r = Math.abs(pct) >= 10 ? Math.round(pct) : Number(pct.toFixed(1));
+  return r > 0 ? `+${r}%` : `−${Math.abs(r)}%`;
+}
+
+const shortDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", timeZone: "UTC" });
+const longDate = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "UTC" });
+
+/** "2026-11-02" → "Nov 2". */
+export function formatDay(date: string): string {
+  return shortDate.format(new Date(`${date}T00:00:00Z`));
+}
+
+/** "Nov 1 – Nov 30, 2026". */
+export function formatRange(from: string, to: string): string {
+  const a = new Date(`${from}T00:00:00Z`);
+  const b = new Date(`${to}T00:00:00Z`);
+  const first = a.getUTCFullYear() === b.getUTCFullYear() ? shortDate.format(a) : longDate.format(a);
+  return `${first} – ${longDate.format(b)}`;
+}
+
+const toolNames: Record<string, string> = {
+  claude_code: "Claude Code",
+  codex: "Codex",
+  antigravity: "Antigravity",
+  opencode: "OpenCode",
+  cursor: "Cursor",
+  copilot: "GitHub Copilot",
+  gemini_cli: "Gemini CLI",
+};
+
+export function toolName(key: string): string {
+  return toolNames[key] ?? key;
+}
+
+/** The label a breakdown or series row is shown with. */
+export function rowLabel(dimension: string, key: string, label: string): string {
+  if (dimension === "tool") return toolName(key);
+  if (key === "") {
+    return { repo: "No repo", team: "No team", model: "No model", person: "Unknown" }[dimension] ?? "None";
+  }
+  if (dimension === "repo" && key.startsWith("local/")) return `Local repo ${key.slice(6)}`;
+  return label || key;
+}
