@@ -1,9 +1,135 @@
-export default function App() {
+import { QueryClientProvider, useMutation, useQuery, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import FilterBar from "./components/FilterBar";
+import { buttonClass, ErrorText, Loading } from "./components/ui";
+import { api, ApiError, type Me } from "./lib/api";
+import { type Filters, parseFilters, toSearch } from "./lib/filters";
+import { createQueryClient } from "./lib/queries";
+import { navigate, useLocation } from "./lib/router";
+import BreakdownPage from "./pages/BreakdownPage";
+import Login from "./pages/Login";
+import Overview from "./pages/Overview";
+
+export default function App({ client }: { client?: QueryClient }) {
+  const [queryClient] = useState(() => client ?? createQueryClient());
   return (
-    <main className="flex min-h-screen flex-col items-center justify-center gap-4 bg-slate-950 p-6 text-slate-100">
-      <img src="/favicon.svg" alt="" width={96} height={96} />
-      <h1 className="text-3xl font-bold">Tokenkitty</h1>
-      <p className="text-slate-300">The dashboard is under construction.</p>
-    </main>
+    <QueryClientProvider client={queryClient}>
+      <Shell />
+    </QueryClientProvider>
+  );
+}
+
+function Shell() {
+  const me = useQuery({ queryKey: ["me"], queryFn: () => api<Me>("/api/v1/me"), retry: false });
+  if (me.isPending) return <Loading />;
+  if (me.isError) {
+    if (me.error instanceof ApiError && me.error.status === 401) return <Login />;
+    return (
+      <main className="p-6">
+        <ErrorText error={me.error} />
+      </main>
+    );
+  }
+  return <Dashboard me={me.data} />;
+}
+
+const pages = [
+  { path: "/", label: "Overview" },
+  { path: "/people", label: "People" },
+  { path: "/repos", label: "Repos" },
+];
+
+export function Dashboard({ me }: { me: Me }) {
+  const { path, search } = useLocation();
+  const filters = parseFilters(search);
+  const tz = me.org?.reporting_tz ?? "UTC";
+  const client = useQueryClient();
+  const logout = useMutation({
+    mutationFn: () => api<void>("/api/v1/auth/logout", { method: "POST" }),
+    onSettled: () => {
+      client.clear();
+      void client.invalidateQueries({ queryKey: ["me"] });
+    },
+  });
+
+  const go = (to: string, f: Filters = filters) => navigate(to + toSearch(f));
+  const setFilters = (f: Filters) => navigate(path + toSearch(f), { replace: true });
+
+  let page;
+  switch (path) {
+    case "/":
+      page = <Overview filters={filters} tz={tz} onChange={setFilters} />;
+      break;
+    case "/people":
+      page = (
+        <BreakdownPage
+          dimension="person"
+          title="People"
+          name="Person"
+          filterKey="person_id"
+          filters={filters}
+          onSelect={(f) => go("/", f)}
+        />
+      );
+      break;
+    case "/repos":
+      page = <BreakdownPage dimension="repo" title="Repos" name="Repo" filterKey="repo" filters={filters} onSelect={(f) => go("/", f)} />;
+      break;
+    default:
+      page = (
+        <p className="py-8 text-center text-sm text-(--muted)">
+          No such page.{" "}
+          <button type="button" className="text-(--accent) hover:underline" onClick={() => go("/")}>
+            Go to the overview
+          </button>
+        </p>
+      );
+  }
+
+  return (
+    <div className="min-h-screen">
+      <header className="border-b border-(--border) bg-(--surface)">
+        <div className="mx-auto flex max-w-7xl flex-wrap items-center gap-x-6 gap-y-2 px-4 py-3">
+          <div className="flex items-center gap-2">
+            <img src="/favicon.svg" alt="" width={28} height={28} />
+            <span className="font-semibold">{me.org?.name ?? "Tokenkitty"}</span>
+          </div>
+          <nav aria-label="Pages" className="flex gap-1">
+            {pages.map((p) => (
+              <a
+                key={p.path}
+                href={p.path + search}
+                aria-current={path === p.path ? "page" : undefined}
+                onClick={(e) => {
+                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                  e.preventDefault();
+                  go(p.path);
+                }}
+                className={`rounded-md px-3 py-1.5 text-sm ${path === p.path ? "bg-(--surface-2) font-medium text-(--ink)" : "text-(--ink-2) hover:text-(--ink)"}`}
+              >
+                {p.label}
+              </a>
+            ))}
+          </nav>
+          <div className="ml-auto flex items-center gap-3 text-sm">
+            <span className="text-(--ink-2)" title={`Role: ${me.user.role}`}>
+              {me.user.email}
+            </span>
+            <button type="button" className={buttonClass} onClick={() => logout.mutate()} disabled={logout.isPending}>
+              Sign out
+            </button>
+          </div>
+        </div>
+      </header>
+      <main className="mx-auto max-w-7xl space-y-4 px-4 py-4">
+        {me.user.role === "self" && (
+          <p className="text-sm text-(--muted)">
+            {me.user.person_id ? "You are seeing your own usage." : "No usage is linked to your account yet. Enroll a device with this email address."}
+          </p>
+        )}
+        <FilterBar filters={filters} tz={tz} onChange={setFilters} />
+        {page}
+      </main>
+    </div>
   );
 }

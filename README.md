@@ -8,7 +8,7 @@
 
 Your team runs Claude Code, Codex, Cursor and Copilot: four bills, four dashboards. Tokenkitty shows who, which repo and which model is spending, and the cost per merged PR, in one place you host yourself.
 
-> **Status: pre-alpha.** The server and dashboard don't exist yet. You can already try the offline report for Claude Code.
+> **Status: pre-alpha.** The server, a first dashboard and collectors for Claude Code, Codex, Antigravity and OpenCode work. Vendor API importers, budgets and alerts are next. Expect breaking changes.
 
 ## Try it
 
@@ -21,6 +21,28 @@ go run ./cmd/tokenkitty local --since 7d
 ```
 
 It reads Claude Code's local logs and prints your usage by day, model and repo, with an estimated cost at API list prices. It runs offline and sends nothing anywhere. Use `--since 30d`, `--since 24h` or `--since 2026-11-01` for other periods, and `--pricing my-prices.yaml` to use your own price table.
+
+## Run the server
+
+With [Docker](https://docs.docker.com/get-docker/) installed:
+
+```sh
+cp deploy/.env.example deploy/.env
+# edit deploy/.env: set POSTGRES_PASSWORD, TOKENKITTY_ADMIN_EMAIL and TOKENKITTY_ADMIN_PASSWORD
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
+```
+
+Open http://localhost:8080 and sign in with the admin email and password. To connect a developer machine, create an enrollment code on the server and enroll the machine with it:
+
+```sh
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec server /tokenkitty-server admin create-enroll-code
+go run ./cmd/tokenkitty enroll --server http://localhost:8080 --code ENR-… --email you@example.com
+go run ./cmd/tokenkitty scan
+```
+
+`tokenkitty install-service` keeps sending new usage in the background. Add dashboard accounts with `tokenkitty-server admin create-user --email … --role viewer` (roles: `admin`, `viewer`, and `self` for people who should see only their own usage).
+
+The server listens on 127.0.0.1 only. Put it behind a reverse proxy with HTTPS before other machines use it.
 
 ## How it works
 
@@ -46,7 +68,7 @@ You run it with `docker compose up`. Nothing leaves your infrastructure.
 
 ## Privacy
 
-Tokenkitty collects usage metadata only: token counts, model, timestamps, the repo name from the git remote, and who ran it. It never collects prompt text, model output, file contents, file paths or shell commands. The collector will have a `--dry-run` mode that prints exactly what it would send.
+Tokenkitty collects usage metadata only: token counts, model, timestamps, the repo name from the git remote, and who ran it. It never collects prompt text, model output, file contents, file paths or shell commands. `tokenkitty scan --dry-run` prints exactly what it would send, without sending it.
 
 ## Contributing
 
