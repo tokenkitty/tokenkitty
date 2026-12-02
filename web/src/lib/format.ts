@@ -46,6 +46,11 @@ export function formatDay(date: string): string {
   return shortDate.format(new Date(`${date}T00:00:00Z`));
 }
 
+/** "2026-11-02" → "Nov 2, 2026". */
+export function formatDate(date: string): string {
+  return longDate.format(new Date(`${date}T00:00:00Z`));
+}
+
 /** "Nov 1 – Nov 30, 2026". */
 export function formatRange(from: string, to: string): string {
   const a = new Date(`${from}T00:00:00Z`);

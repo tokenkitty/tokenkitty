@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actorKind, suggestName } from "./admin";
+import { actorKind, suggestName, timeZones } from "./admin";
 import type { Point } from "./api";
 import { activePreset, addDays, daysBetween, effectiveRange, emptyLists, parseFilters, presetRange, todayIn, toSearch, withList } from "./filters";
 import { formatChange, formatCount, formatPercent, formatRange, formatUSD, planName, rowLabel } from "./format";
@@ -148,5 +148,12 @@ describe("admin", () => {
     expect(suggestName({ kind: "email", value: "ana.b@example.com" })).toBe("ana.b");
     expect(suggestName({ kind: "github_login", value: "github:octocat" })).toBe("octocat");
     expect(suggestName({ kind: "api_key", value: "key-7" })).toBe("");
+  });
+
+  it("lists time zones with UTC and the current one", () => {
+    const zones = timeZones("Etc/Some_Old_Name");
+    expect(zones).toContain("UTC");
+    expect(zones[0]).toBe("Etc/Some_Old_Name");
+    expect(timeZones("UTC").filter((z) => z === "UTC")).toHaveLength(1);
   });
 });
