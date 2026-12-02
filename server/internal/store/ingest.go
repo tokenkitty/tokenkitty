@@ -119,16 +119,21 @@ func mergeRows(old, incoming row) row {
 	if incoming.ev.OccurredAt.Before(old.ev.OccurredAt) {
 		earliest = incoming
 	}
-	counts := old
+	counts, other := old, incoming
 	if incoming.ev.Tokens.Output >= old.ev.Tokens.Output {
-		counts = incoming
+		counts, other = incoming, old
 	}
 	out := earliest
 	out.ev.Tokens = counts.ev.Tokens
 	out.ev.Requests = counts.ev.Requests
 	out.ev.CostReportedUSD = counts.ev.CostReportedUSD
 	out.ev.Model = counts.ev.Model
-	out.ev.BillingMode = counts.ev.BillingMode
+	out.ev.BillingMode, out.ev.Plan = counts.ev.BillingMode, counts.ev.Plan
+	// a copy that knows how the usage was paid for beats one that does not,
+	// so a re-scan can add a plan to older events but never remove it (D43)
+	if out.ev.BillingMode == event.BillingUnknown && other.ev.BillingMode != event.BillingUnknown {
+		out.ev.BillingMode, out.ev.Plan = other.ev.BillingMode, other.ev.Plan
+	}
 	out.estimated, out.pricing = old.estimated, old.pricing
 	return out
 }
@@ -139,7 +144,7 @@ func sameEvent(a, b row) bool {
 	return x.Source == y.Source && x.Tool == y.Tool && x.Origin == y.Origin && x.Granularity == y.Granularity &&
 		x.OccurredAt.Equal(y.OccurredAt) && x.SessionID == y.SessionID && x.Repo == y.Repo && x.Model == y.Model &&
 		x.Provider == y.Provider && x.Tokens == y.Tokens && x.Requests == y.Requests &&
-		moneyEqual(x.CostReportedUSD, y.CostReportedUSD) && x.BillingMode == y.BillingMode &&
+		moneyEqual(x.CostReportedUSD, y.CostReportedUSD) && x.BillingMode == y.BillingMode && x.Plan == y.Plan &&
 		x.CollectorVersion == y.CollectorVersion && x.SourceVersion == y.SourceVersion &&
 		a.deviceID == b.deviceID && a.actorID == b.actorID
 }
@@ -155,7 +160,7 @@ func (s *Store) loadEvents(ctx context.Context, tx pgx.Tx, ids []string) (map[st
 	rows, err := tx.Query(ctx, `SELECT event_id, source, tool, origin, granularity, occurred_at, coalesce(session_id, ''),
 		coalesce(device_id::text, ''), actor_id::text, repo, model, provider,
 		input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cache_write_1h_tokens, reasoning_tokens, requests,
-		cost_reported_usd::text, cost_estimated_usd::text, coalesce(pricing_version, ''), billing_mode,
+		cost_reported_usd::text, cost_estimated_usd::text, coalesce(pricing_version, ''), billing_mode, plan,
 		coalesce(collector_version, ''), coalesce(source_version, '')
 		FROM usage_events WHERE org_id = $1 AND event_id = ANY($2)`, s.orgID, ids)
 	if err != nil {
@@ -173,7 +178,7 @@ func (s *Store) loadEvents(ctx context.Context, tx pgx.Tx, ids []string) (map[st
 		if err := rows.Scan(&e.EventID, &e.Source, &e.Tool, &e.Origin, &e.Granularity, &e.OccurredAt, &e.SessionID,
 			&r.deviceID, &r.actorID, &e.Repo, &e.Model, &e.Provider,
 			&e.Tokens.Input, &e.Tokens.Output, &e.Tokens.CacheRead, &e.Tokens.CacheWrite, &e.Tokens.CacheWrite1h, &e.Tokens.Reasoning, &requests,
-			&reported, &estimated, &r.pricing, &e.BillingMode, &e.CollectorVersion, &e.SourceVersion); err != nil {
+			&reported, &estimated, &r.pricing, &e.BillingMode, &e.Plan, &e.CollectorVersion, &e.SourceVersion); err != nil {
 			return nil, fmt.Errorf("load events: %w", err)
 		}
 		e.OccurredAt = e.OccurredAt.UTC()
@@ -205,9 +210,9 @@ func queueUpsertEvent(b *pgx.Batch, orgID string, r row) {
 	b.Queue(`INSERT INTO usage_events (event_id, org_id, source, tool, origin, granularity, occurred_at, session_id,
 		device_id, actor_id, repo, model, provider,
 		input_tokens, output_tokens, cache_read_tokens, cache_write_tokens, cache_write_1h_tokens, reasoning_tokens, requests,
-		cost_reported_usd, cost_estimated_usd, pricing_version, billing_mode, collector_version, source_version)
+		cost_reported_usd, cost_estimated_usd, pricing_version, billing_mode, collector_version, source_version, plan)
 		VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20,
-		$21::numeric, $22::numeric, $23, $24, $25, $26)
+		$21::numeric, $22::numeric, $23, $24, $25, $26, $27)
 		ON CONFLICT (event_id) DO UPDATE SET
 		source = EXCLUDED.source, tool = EXCLUDED.tool, origin = EXCLUDED.origin, granularity = EXCLUDED.granularity,
 		occurred_at = EXCLUDED.occurred_at, session_id = EXCLUDED.session_id, device_id = EXCLUDED.device_id,
@@ -218,12 +223,12 @@ func queueUpsertEvent(b *pgx.Batch, orgID string, r row) {
 		requests = EXCLUDED.requests, cost_reported_usd = EXCLUDED.cost_reported_usd,
 		cost_estimated_usd = EXCLUDED.cost_estimated_usd, pricing_version = EXCLUDED.pricing_version,
 		billing_mode = EXCLUDED.billing_mode, collector_version = EXCLUDED.collector_version,
-		source_version = EXCLUDED.source_version, ingested_at = now()`,
+		source_version = EXCLUDED.source_version, plan = EXCLUDED.plan, ingested_at = now()`,
 		e.EventID, orgID, e.Source, e.Tool, e.Origin, e.Granularity, e.OccurredAt, nullable(e.SessionID),
 		nullable(r.deviceID), r.actorID, e.Repo, e.Model, e.Provider,
 		e.Tokens.Input, e.Tokens.Output, e.Tokens.CacheRead, e.Tokens.CacheWrite, e.Tokens.CacheWrite1h, e.Tokens.Reasoning, e.Requests,
 		numeric(e.CostReportedUSD), numeric(r.estimated), nullable(r.pricing), e.BillingMode,
-		nullable(e.CollectorVersion), nullable(e.SourceVersion))
+		nullable(e.CollectorVersion), nullable(e.SourceVersion), e.Plan)
 }
 
 // numeric renders a cost for a numeric(14,6) parameter.

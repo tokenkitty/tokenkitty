@@ -221,10 +221,7 @@ func (s *Source) parse(lines []line, emitAt int64, path string) []event.UsageEve
 			plan = *l.rec.Payload.RateLimits.PlanType
 		}
 	}
-	billing := event.BillingUnknown
-	if plan != "" {
-		billing = event.BillingSubscription // a ChatGPT plan, not an API key
-	}
+	billing, planName := planBilling(plan)
 
 	var (
 		out             []event.UsageEvent
@@ -304,6 +301,7 @@ func (s *Source) parse(lines []line, emitAt int64, path string) []event.UsageEve
 			},
 			Requests:         1,
 			BillingMode:      billing,
+			Plan:             planName,
 			CollectorVersion: s.CollectorVersion,
 			SourceVersion:    ver,
 		}
@@ -335,4 +333,25 @@ func (s *Source) Dedupe(events []event.UsageEvent) []event.UsageEvent {
 		}
 	}
 	return out
+}
+
+// planBilling turns Codex's plan_type (the ChatGPT plan it was signed in
+// with) into a billing mode and plan name. No plan means an API key or an
+// unknown login. Workspace plans are seats; personal plans, the free plan
+// included, are subscriptions (D43).
+func planBilling(planType string) (event.BillingMode, string) {
+	p := strings.ToLower(strings.TrimSpace(planType))
+	if p == "" {
+		return event.BillingUnknown, ""
+	}
+	mode := event.BillingSubscription
+	switch p {
+	case "team", "business", "enterprise", "edu":
+		mode = event.BillingSeat
+	}
+	name := "chatgpt_" + p
+	if event.CheckPlan(name) != nil {
+		name = ""
+	}
+	return mode, name
 }

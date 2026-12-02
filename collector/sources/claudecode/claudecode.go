@@ -18,6 +18,7 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/tokenkitty/tokenkitty/collector/repo"
@@ -35,6 +36,9 @@ type Source struct {
 	// Repo maps a session's working directory to a repo identifier.
 	// If nil, the git remote is resolved with repo.NewResolver.
 	Repo func(cwd string) string
+
+	mu       sync.Mutex
+	billings map[string]billing // by data directory, refreshed by Detect
 }
 
 var _ sources.Source = (*Source)(nil)
@@ -56,6 +60,19 @@ func (s *Source) Detect(env sources.Env) ([]string, error) {
 	} else {
 		roots = []string{filepath.Join(env.Home, ".claude"), filepath.Join(env.Home, ".config", "claude")}
 	}
+
+	// how the account pays: .claude.json inside CLAUDE_CONFIG_DIR, otherwise in the home directory
+	billings := make(map[string]billing, len(roots))
+	for _, root := range roots {
+		account := filepath.Join(env.Home, ".claude.json")
+		if env.Getenv("CLAUDE_CONFIG_DIR") != "" {
+			account = filepath.Join(root, ".claude.json")
+		}
+		billings[filepath.Clean(root)] = readBilling(account)
+	}
+	s.mu.Lock()
+	s.billings = billings
+	s.mu.Unlock()
 
 	var files []string
 	for _, root := range roots {
@@ -132,6 +149,7 @@ func (s *Source) Read(ctx context.Context, path string, cursor sources.Cursor) (
 	if resolve == nil {
 		resolve = repo.NewResolver().Resolve
 	}
+	bill := s.billingFor(path)
 
 	var events []event.UsageEvent
 	r := bufio.NewReaderSize(f, 64*1024)
@@ -151,10 +169,24 @@ func (s *Source) Read(ctx context.Context, path string, cursor sources.Cursor) (
 		cursor.Offset += int64(len(line))
 
 		if e, ok := s.parse(line, resolve); ok {
+			bill.apply(&e)
 			events = append(events, e)
 		}
 	}
 	return Dedupe(events), cursor, nil
+}
+
+// billingFor returns the billing of the data directory that holds path.
+func (s *Source) billingFor(path string) billing {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	best, found := "", billing{}
+	for root, b := range s.billings {
+		if strings.HasPrefix(path, root+string(filepath.Separator)) && len(root) > len(best) {
+			best, found = root, b
+		}
+	}
+	return found
 }
 
 // parse turns one log line into an event. ok is false for lines that carry no usage.

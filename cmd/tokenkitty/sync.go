@@ -51,6 +51,7 @@ func runScan(ctx context.Context, args []string, d deps) error {
 	flags.SetOutput(d.stderr)
 	sinceFlag := flags.String("since", "", "only send events from this period: Nd, Nh or YYYY-MM-DD (default: everything)")
 	dryRun := flags.Bool("dry-run", false, "print the events that would be sent, one JSON object per line, and change nothing")
+	rescan := flags.Bool("rescan", false, "read everything again and re-send it, so the server learns what the collector knows now (such as subscription plans); nothing is counted twice")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -84,6 +85,7 @@ func runScan(ctx context.Context, args []string, d deps) error {
 		return err
 	}
 
+	a.Rescan = *rescan
 	res, err := a.Scan(ctx, since)
 	if err != nil {
 		return err
