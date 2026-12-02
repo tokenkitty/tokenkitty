@@ -1,9 +1,89 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToString } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import App from "./App";
+import type { Breakdown, Me, Summary, Timeseries } from "./lib/api";
+import { emptyLists, type Filters } from "./lib/filters";
+import { reportKey } from "./lib/queries";
+import BreakdownPage from "./pages/BreakdownPage";
+import Overview from "./pages/Overview";
+
+const tokens = { input: 1200, output: 300, cache_read: 50_000, cache_write: 100, reasoning: 20 };
+const range = { from: "2026-11-01", to: "2026-11-30", reporting_tz: "UTC", boundary_warning: false };
+const filters: Filters = { from: "2026-11-01", to: "2026-11-30", lists: emptyLists() };
+
+function seeded(): QueryClient {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+  const summary: Summary = {
+    ...range,
+    cost_real_usd: "13.000000",
+    cost_api_equivalent_usd: "2.000000",
+    cost_estimated_share: 0.6923,
+    tokens,
+    sessions: 2,
+    active_people: 3,
+    unpriced_events: 1,
+    previous: { from: "2026-10-02", to: "2026-10-31", cost_real_usd: "10.000000", cost_api_equivalent_usd: "0.000000", tokens, sessions: 1, active_people: 1 },
+  };
+  const series: Timeseries = { ...range, interval: "day", group_by: "tool", points: [] };
+  const rows = (dimension: Breakdown["dimension"]): Breakdown => ({
+    ...range,
+    dimension,
+    total: { cost_real_usd: "13.000000", cost_api_equivalent_usd: "2.000000" },
+    rows: [
+      { key: "claude_code", label: "claude_code", cost_real_usd: "12.000000", cost_api_equivalent_usd: "2.000000", share: 0.9333, tokens, sessions: 1 },
+      { key: "", label: "", cost_real_usd: "1.000000", cost_api_equivalent_usd: "0.000000", share: 0.0667, tokens, sessions: 1 },
+    ],
+  });
+  client.setQueryData(reportKey("summary", filters), summary);
+  client.setQueryData(reportKey("timeseries", filters, { group_by: "tool", interval: "day" }), series);
+  client.setQueryData(reportKey("breakdown", filters, { dimension: "tool" }), rows("tool"));
+  client.setQueryData(reportKey("breakdown", filters, { dimension: "repo", limit: "500" }), rows("repo"));
+  return client;
+}
 
 describe("App", () => {
-  it("renders the product name", () => {
-    expect(renderToString(<App />)).toContain("Tokenkitty");
+  it("shows a loading state before it knows who is signed in", () => {
+    expect(renderToString(<App />)).toContain("Loading");
+  });
+
+  it("shows the dashboard for a signed-in user", () => {
+    const client = seeded();
+    const me: Me = { user: { id: "u1", email: "admin@example.com", role: "admin", person_id: null }, org: { name: "Acme", reporting_tz: "UTC" } };
+    client.setQueryData(["me"], me);
+    const html = renderToString(<App client={client} />);
+    expect(html).toContain("Acme");
+    expect(html).toContain("admin@example.com");
+    expect(html).toContain("Sign out");
+  });
+});
+
+describe("Overview", () => {
+  it("shows the headline figures and notices", () => {
+    const html = renderToString(
+      <QueryClientProvider client={seeded()}>
+        <Overview filters={filters} tz="UTC" onChange={() => {}} />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain("$13.00");
+    expect(html).toContain("$2.00");
+    expect(html).toContain("+30%"); // 13 vs 10
+    expect(html).toContain("69%</span>".replace("</span>", "")); // estimated share
+    expect(html).toContain("no known price");
+    expect(html).toContain("Claude Code");
+    expect(html).toContain("No real cost in this range.");
+  });
+});
+
+describe("BreakdownPage", () => {
+  it("lists rows, names empty keys and links the CSV with the filters", () => {
+    const html = renderToString(
+      <QueryClientProvider client={seeded()}>
+        <BreakdownPage dimension="repo" title="Repos" name="Repo" filterKey="repo" filters={filters} onSelect={() => {}} />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain("No repo");
+    expect(html).toContain("$12.00");
+    expect(html).toContain("/api/v1/export.csv?dimension=repo&amp;limit=500&amp;from=2026-11-01&amp;to=2026-11-30");
   });
 });
