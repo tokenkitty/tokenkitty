@@ -68,6 +68,7 @@
     },
     "requests": 1,
     "billing_mode": "subscription",
+    "plan": "chatgpt_plus",
     "collector_version": "0.0.0-test",
     "source_version": "0.169.0-alpha.11.1"
   },
@@ -92,6 +93,7 @@
     },
     "requests": 1,
     "billing_mode": "subscription",
+    "plan": "chatgpt_plus",
     "collector_version": "0.0.0-test",
     "source_version": "0.169.0-alpha.11.1"
   },
@@ -116,6 +118,7 @@
     },
     "requests": 1,
     "billing_mode": "subscription",
+    "plan": "chatgpt_plus",
     "collector_version": "0.0.0-test",
     "source_version": "0.169.0-alpha.11.1"
   }
