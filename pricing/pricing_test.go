@@ -157,3 +157,44 @@ func TestParseRejects(t *testing.T) {
 		})
 	}
 }
+
+func TestPlans(t *testing.T) {
+	tab := Default()
+	want := map[string]string{"claude_pro": "20.000000", "claude_team_premium": "125.000000", "chatgpt_plus": "20.000000", "chatgpt_free": "0.000000"}
+	got := map[string]string{}
+	for _, p := range tab.Plans {
+		if !strings.HasPrefix(p.Source, "https://") {
+			t.Errorf("%s: source %q", p.Name, p.Source)
+		}
+		got[p.Name] = p.MonthlyUSD.String()
+	}
+	for name, price := range want {
+		if got[name] != price {
+			t.Errorf("%s = %q, want %q", name, got[name], price)
+		}
+	}
+	for _, unpriced := range []string{"chatgpt_pro", "claude_enterprise", "chatgpt_enterprise"} {
+		if _, ok := got[unpriced]; ok {
+			t.Errorf("%s has a price, but its price cannot be known from the plan name", unpriced)
+		}
+	}
+}
+
+func TestPlansRejects(t *testing.T) {
+	model := `snapshot: "2026-11-30"` + "\nmodels: [{model: m, provider: p, prices: [{input: \"1\", output: \"2\", cache_write_5m: \"1\", cache_write_1h: \"2\", cache_read: \"0.1\"}]}]\n"
+	tests := []struct{ name, plans, want string }{
+		{"bad name", `plans: [{plan: "Claude Pro", monthly_usd: "20", source: https://x.example}]`, "invalid name"},
+		{"negative price", `plans: [{plan: claude_pro, monthly_usd: "-1", source: https://x.example}]`, "monthly_usd"},
+		{"no source", `plans: [{plan: claude_pro, monthly_usd: "20"}]`, "source"},
+		{"bad date", `plans: [{plan: claude_pro, monthly_usd: "20", effective_from: soon, source: https://x.example}]`, "effective_from"},
+		{"duplicate", `plans: [{plan: claude_pro, monthly_usd: "20", source: https://x.example}, {plan: claude_pro, monthly_usd: "17", source: https://x.example}]`, "twice"},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			_, err := Parse([]byte(model + tt.plans))
+			if err == nil || !strings.Contains(err.Error(), tt.want) {
+				t.Errorf("error %v, want it to mention %q", err, tt.want)
+			}
+		})
+	}
+}
