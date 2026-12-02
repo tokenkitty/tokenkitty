@@ -277,6 +277,51 @@ func TestIngestMergesCopies(t *testing.T) {
 	checkRollups(t, s)
 }
 
+// TestIngestKeepsTheKnownPlan: a re-scan that knows the plan upgrades a stored
+// event, and a later copy that does not know it never removes it.
+func TestIngestKeepsTheKnownPlan(t *testing.T) {
+	s, dev, _ := ingestStore(t, "UTC")
+	ctx := context.Background()
+	at := time.Date(2026, 11, 27, 10, 0, 0, 0, time.UTC)
+	unknown := usage("m", "s", at, "claude-sonnet-5", event.Tokens{Input: 10, Output: 100})
+	pro := unknown
+	pro.BillingMode, pro.Plan = event.BillingSubscription, "claude_pro"
+
+	stored := func() (string, string) {
+		t.Helper()
+		var mode, plan string
+		if err := s.db.QueryRow(ctx, `SELECT billing_mode, plan FROM usage_events`).Scan(&mode, &plan); err != nil {
+			t.Fatal(err)
+		}
+		return mode, plan
+	}
+	steps := []struct {
+		name     string
+		send     event.UsageEvent
+		accepted int
+		mode     string
+		plan     string
+	}{
+		{"first copy, plan unknown", unknown, 1, "unknown", ""},
+		{"re-scan that knows the plan", pro, 1, "subscription", "claude_pro"},
+		{"older collector re-sends without it", unknown, 0, "subscription", "claude_pro"},
+		{"same copy again", pro, 0, "subscription", "claude_pro"},
+	}
+	for _, st := range steps {
+		res, err := s.Ingest(ctx, dev, []event.UsageEvent{st.send})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if res.Accepted != st.accepted {
+			t.Errorf("%s: %+v, want %d accepted", st.name, res, st.accepted)
+		}
+		if mode, plan := stored(); mode != st.mode || plan != st.plan {
+			t.Errorf("%s: stored %s/%q, want %s/%q", st.name, mode, plan, st.mode, st.plan)
+		}
+	}
+	checkRollups(t, s)
+}
+
 func TestIngestSessionAcrossBatchesAndDays(t *testing.T) {
 	s, dev, _ := ingestStore(t, "UTC")
 	ctx := context.Background()
