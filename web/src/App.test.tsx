@@ -6,6 +6,7 @@ import type { Breakdown, Me, Summary, Timeseries } from "./lib/api";
 import { emptyLists, type Filters } from "./lib/filters";
 import { reportKey } from "./lib/queries";
 import BreakdownPage from "./pages/BreakdownPage";
+import Manage from "./pages/Manage";
 import Overview from "./pages/Overview";
 
 const tokens = { input: 1200, output: 300, cache_read: 50_000, cache_write: 100, reasoning: 20 };
@@ -89,5 +90,74 @@ describe("BreakdownPage", () => {
     expect(html).toContain("No repo");
     expect(html).toContain("$12.00");
     expect(html).toContain("/api/v1/export.csv?dimension=repo&amp;limit=500&amp;from=2026-11-01&amp;to=2026-11-30");
+  });
+});
+
+describe("Manage", () => {
+  function admin(): QueryClient {
+    const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    client.setQueryData(["admin", "people"], [
+      { id: "p1", display_name: "Ana", primary_email: "ana@example.com", team_id: "t1", team_name: "Platform", active: true, actors: 2 },
+    ]);
+    client.setQueryData(["admin", "teams"], [{ id: "t1", name: "Platform", cost_center: "CC-1", people: 1 }]);
+    client.setQueryData(["admin", "actors", true], [
+      {
+        id: "a1",
+        kind: "api_key",
+        value: "key-7",
+        person_id: null,
+        person_name: null,
+        device_os: null,
+        first_seen_at: "2026-06-01T00:00:00Z",
+        last_used_on: "2026-06-02",
+        possible_double_count: true,
+      },
+    ]);
+    return client;
+  }
+
+  it("lists people with their team", () => {
+    const html = renderToString(
+      <QueryClientProvider client={admin()}>
+        <Manage tab="people" onTab={() => {}} />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain("Ana");
+    expect(html).toContain("ana@example.com");
+    expect(html).toContain("Platform");
+    expect(html).toContain("Add person");
+  });
+
+  it("lists teams", () => {
+    const html = renderToString(
+      <QueryClientProvider client={admin()}>
+        <Manage tab="teams" onTab={() => {}} />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain("CC-1");
+    expect(html).toContain("Add team");
+  });
+
+  it("flags unassigned keys that may double count", () => {
+    const html = renderToString(
+      <QueryClientProvider client={admin()}>
+        <Manage tab="unassigned" onTab={() => {}} />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain("API key");
+    expect(html).toContain("key-7");
+    expect(html).toContain("Possible double count");
+    expect(html).toContain("1 item has vendor API spend");
+    expect(html).toContain("New person");
+  });
+
+  it("is only in the navigation for admins", () => {
+    const client = seeded();
+    const viewer: Me = { user: { id: "u2", email: "v@example.com", role: "viewer", person_id: null }, org: { name: "Acme", reporting_tz: "UTC" } };
+    client.setQueryData(["me"], viewer);
+    expect(renderToString(<App client={client} />)).not.toContain("Manage");
+    const adminClient = seeded();
+    adminClient.setQueryData(["me"], { ...viewer, user: { ...viewer.user, role: "admin" } });
+    expect(renderToString(<App client={adminClient} />)).toContain("Manage");
   });
 });

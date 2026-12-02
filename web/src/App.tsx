@@ -8,6 +8,7 @@ import { createQueryClient } from "./lib/queries";
 import { navigate, useLocation } from "./lib/router";
 import BreakdownPage from "./pages/BreakdownPage";
 import Login from "./pages/Login";
+import Manage, { type ManageTab } from "./pages/Manage";
 import Overview from "./pages/Overview";
 
 export default function App({ client }: { client?: QueryClient }) {
@@ -55,8 +56,16 @@ export function Dashboard({ me }: { me: Me }) {
   const go = (to: string, f: Filters = filters) => navigate(to + toSearch(f));
   const setFilters = (f: Filters) => navigate(path + toSearch(f), { replace: true });
 
+  const isAdmin = me.user.role === "admin";
+  const manageTab = path.startsWith("/manage/") ? (path.slice("/manage/".length) as ManageTab) : null;
+  const managing = isAdmin && manageTab !== null && ["people", "teams", "unassigned"].includes(manageTab);
+  const nav = isAdmin ? [...pages, { path: "/manage/people", label: "Manage" }] : pages;
+
   let page;
-  switch (path) {
+  switch (managing ? "/manage" : path) {
+    case "/manage":
+      page = <Manage tab={manageTab as ManageTab} onTab={(t) => navigate(`/manage/${t}`)} />;
+      break;
     case "/":
       page = <Overview filters={filters} tz={tz} onChange={setFilters} />;
       break;
@@ -95,21 +104,25 @@ export function Dashboard({ me }: { me: Me }) {
             <span className="font-semibold">{me.org?.name ?? "Tokenkitty"}</span>
           </div>
           <nav aria-label="Pages" className="flex gap-1">
-            {pages.map((p) => (
-              <a
-                key={p.path}
-                href={p.path + search}
-                aria-current={path === p.path ? "page" : undefined}
-                onClick={(e) => {
-                  if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
-                  e.preventDefault();
-                  go(p.path);
-                }}
-                className={`rounded-md px-3 py-1.5 text-sm ${path === p.path ? "bg-(--surface-2) font-medium text-(--ink)" : "text-(--ink-2) hover:text-(--ink)"}`}
-              >
-                {p.label}
-              </a>
-            ))}
+            {nav.map((p) => {
+              const current = p.path.startsWith("/manage") ? managing : path === p.path;
+              return (
+                <a
+                  key={p.path}
+                  href={p.path.startsWith("/manage") ? p.path : p.path + search}
+                  aria-current={current ? "page" : undefined}
+                  onClick={(e) => {
+                    if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
+                    e.preventDefault();
+                    if (p.path.startsWith("/manage")) navigate(p.path);
+                    else go(p.path);
+                  }}
+                  className={`rounded-md px-3 py-1.5 text-sm ${current ? "bg-(--surface-2) font-medium text-(--ink)" : "text-(--ink-2) hover:text-(--ink)"}`}
+                >
+                  {p.label}
+                </a>
+              );
+            })}
           </nav>
           <div className="ml-auto flex items-center gap-3 text-sm">
             <span className="text-(--ink-2)" title={`Role: ${me.user.role}`}>
@@ -127,7 +140,7 @@ export function Dashboard({ me }: { me: Me }) {
             {me.user.person_id ? "You are seeing your own usage." : "No usage is linked to your account yet. Enroll a device with this email address."}
           </p>
         )}
-        <FilterBar filters={filters} tz={tz} onChange={setFilters} />
+        {!managing && <FilterBar filters={filters} tz={tz} onChange={setFilters} />}
         {page}
       </main>
     </div>
