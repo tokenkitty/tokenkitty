@@ -161,6 +161,37 @@ func TestScanAndSync(t *testing.T) {
 	}
 }
 
+// TestRescan: --rescan reads files already read and sends their events again;
+// the server sees them as known, and the next normal scan reads nothing.
+func TestRescan(t *testing.T) {
+	a, fake, _ := setup(t)
+	ctx := context.Background()
+	if _, err := a.Scan(ctx, time.Time{}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := a.Sync(ctx, true); err != nil {
+		t.Fatal(err)
+	}
+
+	a.Rescan = true
+	res, err := a.Scan(ctx, time.Time{})
+	if err != nil || res.Events != fixtureEvents+1 {
+		t.Fatalf("rescan: %+v %v", res, err)
+	}
+	out, err := a.Sync(ctx, true)
+	if err != nil || out.Accepted != 0 || out.Duplicates != fixtureEvents+1 {
+		t.Errorf("sync after rescan: %+v %v", out, err)
+	}
+	if len(fake.events) != fixtureEvents {
+		t.Errorf("server has %d distinct events, want %d", len(fake.events), fixtureEvents)
+	}
+
+	a.Rescan = false
+	if res, _ := a.Scan(ctx, time.Time{}); res.Events != 0 {
+		t.Errorf("normal scan after a rescan read %d events", res.Events)
+	}
+}
+
 func appendLine(t *testing.T, path, line string) {
 	t.Helper()
 	f, err := os.OpenFile(path, os.O_APPEND|os.O_WRONLY, 0o600)

@@ -27,7 +27,8 @@ Usage:
   tokenkitty local [--since 7d] [--pricing file]   print a usage and cost report, offline
   tokenkitty enroll --server URL --code CODE --email EMAIL
                                                     connect this machine to a Tokenkitty server
-  tokenkitty scan [--since 30d] [--dry-run]         read new usage and send it once
+  tokenkitty scan [--since 30d] [--dry-run] [--rescan]
+                                                    read new usage and send it once
   tokenkitty daemon [--interval 10m]                scan and send on a timer
   tokenkitty status [--offline]                     show the server, last sync, queue and sources
   tokenkitty install-service                        run the daemon in the background at login

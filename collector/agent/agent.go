@@ -32,6 +32,10 @@ type Agent struct {
 	Client  *client.Client // nil when not enrolled (scan only)
 	Log     *slog.Logger
 	Now     func() time.Time
+	// Rescan reads every file from the start instead of from its saved
+	// cursor, so events already sent are sent again with what the collector
+	// knows now (such as a plan). The server merges them; nothing is counted twice.
+	Rescan bool
 }
 
 // ScanResult counts what a scan found.
@@ -84,11 +88,14 @@ func (a *Agent) scanFile(ctx context.Context, src sources.Source, path string, s
 	if err != nil {
 		return 0, 0, err
 	}
+	if a.Rescan {
+		cur = sources.Cursor{}
+	}
 	evs, next, err := src.Read(ctx, path, cur)
 	if err != nil {
 		return 0, 0, err
 	}
-	if next == cur {
+	if next == cur && !a.Rescan {
 		return 0, 0, nil
 	}
 	kept := evs[:0]
