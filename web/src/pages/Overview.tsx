@@ -4,7 +4,7 @@ import TrendChart from "../components/TrendChart";
 import { Card, ErrorText, Loading, Notice } from "../components/ui";
 import type { Breakdown, Summary, Timeseries } from "../lib/api";
 import { daysBetween, effectiveRange, type Filters, withList } from "../lib/filters";
-import { formatChange, formatCount, formatPercent, formatRange, formatUSD } from "../lib/format";
+import { formatChange, formatCount, formatPercent, formatRange, formatUSD, planName } from "../lib/format";
 import { useReport } from "../lib/queries";
 import type { Measure } from "../lib/series";
 
@@ -88,14 +88,14 @@ function Headline({ s }: { s: Summary }) {
           label="Real cost"
           value={formatUSD(s.cost_real_usd)}
           change={formatChange(real, Number(s.previous.cost_real_usd))}
-          note={prevLabel}
+          note={Number(s.cost_plan_fees_usd) > 0 ? `${prevLabel}; includes ${formatUSD(s.cost_plan_fees_usd)} plan fees` : prevLabel}
           hero
         />
         <Stat
           label="API-equivalent"
           value={formatUSD(s.cost_api_equivalent_usd)}
           change={formatChange(equiv, Number(s.previous.cost_api_equivalent_usd))}
-          note="Subscription usage at API list prices"
+          note="Plan usage valued at API list prices"
         />
         <Stat label="Sessions" value={formatCount(s.sessions)} change={formatChange(s.sessions, s.previous.sessions)} note={prevLabel} />
         <Stat
@@ -120,6 +120,11 @@ function Headline({ s }: { s: Summary }) {
         <Notice>
           {formatCount(s.unpriced_events)} {s.unpriced_events === 1 ? "event uses a model" : "events use models"} with no known price, so{" "}
           {s.unpriced_events === 1 ? "its" : "their"} cost is missing from these totals.
+        </Notice>
+      )}
+      {s.unpriced_plans.length > 0 && (
+        <Notice>
+          {`No price is known for ${s.unpriced_plans.map(planName).join(", ")}, so ${s.unpriced_plans.length === 1 ? "its" : "their"} fees are missing from real cost.`}
         </Notice>
       )}
       {s.boundary_warning && (
