@@ -23,6 +23,8 @@ function seeded(): QueryClient {
     sessions: 2,
     active_people: 3,
     unpriced_events: 1,
+    cost_plan_fees_usd: "20.000000",
+    unpriced_plans: ["chatgpt_pro"],
     previous: { from: "2026-10-02", to: "2026-10-31", cost_real_usd: "10.000000", cost_api_equivalent_usd: "0.000000", tokens, sessions: 1, active_people: 1 },
   };
   const series: Timeseries = { ...range, interval: "day", group_by: "tool", points: [] };
@@ -70,6 +72,8 @@ describe("Overview", () => {
     expect(html).toContain("+30%"); // 13 vs 10
     expect(html).toContain("69%</span>".replace("</span>", "")); // estimated share
     expect(html).toContain("no known price");
+    expect(html).toContain("includes $20.00 plan fees");
+    expect(html).toContain("No price is known for ChatGPT Pro");
     expect(html).toContain("Claude Code");
     expect(html).toContain("No real cost in this range.");
   });

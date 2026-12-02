@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { Point } from "./api";
 import { activePreset, addDays, daysBetween, effectiveRange, emptyLists, parseFilters, presetRange, todayIn, toSearch, withList } from "./filters";
-import { formatChange, formatCount, formatPercent, formatRange, formatUSD, rowLabel } from "./format";
+import { formatChange, formatCount, formatPercent, formatRange, formatUSD, planName, rowLabel } from "./format";
 import { periods, pivot, seriesColor } from "./series";
 
 // 2026-12-01 23:30 in Addis Ababa (UTC+3) is 20:30 UTC
@@ -85,6 +85,13 @@ describe("format", () => {
     expect(rowLabel("repo", "local/bf066771cd88", "local/bf066771cd88")).toBe("Local repo bf066771cd88");
     expect(rowLabel("tool", "claude_code", "claude_code")).toBe("Claude Code");
     expect(rowLabel("person", "p1", "Ana")).toBe("Ana");
+    expect(rowLabel("model", "plan:claude_pro", "plan:claude_pro")).toBe("Claude Pro plan fee");
+  });
+
+  it("names plans", () => {
+    expect(planName("claude_max_5x")).toBe("Claude Max 5x");
+    expect(planName("chatgpt_plus")).toBe("ChatGPT Plus");
+    expect(planName("claude_team_premium")).toBe("Claude Team Premium");
   });
 });
 

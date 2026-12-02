@@ -14,7 +14,7 @@
 # Estimates use first-party API list prices. They are not a bill: subscription
 # plans, batch and fast mode, regional pricing and negotiated discounts differ.
 
-snapshot: "2026-12-01"
+snapshot: "2026-12-02"
 
 sources:
   anthropic: https://platform.claude.com/docs/en/about-claude/pricing
@@ -99,3 +99,24 @@ models:
     prices:
       - {input: "2", output: "10", cache_write_5m: "2.50", cache_write_1h: "5", cache_read: "0.10",
          long_context: {threshold_tokens: 272000, input: "4", output: "15", cache_write_5m: "2.50", cache_write_1h: "5", cache_read: "0.20"}}
+
+# Monthly prices of subscription and seat plans (D44), billed monthly, in USD
+# before tax. Plan names match UsageEvent.plan. Usage on a plan costs its fee;
+# the per-token estimate of that usage is shown as API-equivalent value.
+# Plans whose price cannot be known from the plan name are left out on purpose
+# (their fee shows as unpriced): ChatGPT Pro (three tiers: $100, $200, $500),
+# Claude Enterprise and ChatGPT Enterprise/Edu (negotiated). Annual billing is
+# cheaper; an admin price override can model it later.
+plans:
+  # --- Anthropic (checked 2026-12-02) ---
+  - {plan: claude_pro, monthly_usd: "20", source: https://claude.com/pricing}
+  - {plan: claude_max, monthly_usd: "100", source: https://claude.com/pricing}
+  - {plan: claude_max_5x, monthly_usd: "100", source: https://claude.com/pricing}
+  - {plan: claude_ultra, monthly_usd: "200", source: https://claude.com/pricing}
+  - {plan: claude_team_standard, monthly_usd: "25", source: https://support.claude.com/en/articles/9266767-what-is-the-team-plan}
+  - {plan: claude_team_premium, monthly_usd: "125", source: https://support.claude.com/en/articles/9266767-what-is-the-team-plan}
+  # --- OpenAI (checked 2026-12-02) ---
+  - {plan: chatgpt_free, monthly_usd: "0", source: https://learn.chatgpt.com/docs/pricing}
+  - {plan: chatgpt_go, monthly_usd: "8", source: https://learn.chatgpt.com/docs/pricing}
+  - {plan: chatgpt_plus, monthly_usd: "20", source: https://learn.chatgpt.com/docs/pricing}
+  - {plan: chatgpt_business, monthly_usd: "25", source: https://learn.chatgpt.com/docs/pricing}

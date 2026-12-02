@@ -69,6 +69,10 @@ export interface Summary extends ReportRange {
   sessions: number;
   active_people: number;
   unpriced_events: number;
+  /** The part of cost_real_usd that is subscription or seat plan fees. */
+  cost_plan_fees_usd: string;
+  /** Plans used in the range with no known price; their fees are missing. */
+  unpriced_plans: string[];
   previous: {
     from: string;
     to: string;

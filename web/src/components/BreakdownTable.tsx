@@ -24,7 +24,7 @@ export default function BreakdownTable({ dimension, rows, name, onSelect }: Prop
           <tr className="border-b border-(--border) text-left text-xs font-medium text-(--muted)">
             <th className="py-2 pr-3 font-medium">{name}</th>
             <th className="py-2 pr-3 text-right font-medium">Real cost</th>
-            <th className="py-2 pr-3 text-right font-medium" title="Subscription usage priced at API list prices">
+            <th className="py-2 pr-3 text-right font-medium" title="Subscription and seat plan usage, valued at API list prices">
               API-equivalent
             </th>
             <th className="w-40 py-2 pr-3 font-medium">Share</th>

@@ -43,6 +43,16 @@ type Table struct {
 	// Snapshot is the date the prices were last checked, e.g. "2026-11-30".
 	Snapshot string
 	models   map[string][]entry // sorted by effectiveFrom
+	// Plans are monthly subscription and seat prices (D44), sorted by name and date.
+	Plans []Plan
+}
+
+// Plan is the monthly price of one subscription or seat plan, from a date.
+type Plan struct {
+	Name          string    // as in UsageEvent.Plan, e.g. "claude_pro"
+	EffectiveFrom time.Time // zero means from the beginning
+	MonthlyUSD    event.Money
+	Source        string // the official page the price was copied from
 }
 
 // Default returns the price table built into the binary.
@@ -70,6 +80,12 @@ type file struct {
 			} `yaml:"long_context"`
 		} `yaml:"prices"`
 	} `yaml:"models"`
+	Plans []struct {
+		Plan          string `yaml:"plan"`
+		MonthlyUSD    string `yaml:"monthly_usd"`
+		EffectiveFrom string `yaml:"effective_from"`
+		Source        string `yaml:"source"`
+	} `yaml:"plans"`
 }
 
 type priceFields struct {
@@ -162,6 +178,42 @@ func Parse(data []byte) (*Table, error) {
 	if len(t.models) == 0 {
 		return nil, errors.New("parse pricing: no models")
 	}
+
+	seen := map[string]bool{}
+	for _, p := range f.Plans {
+		if err := event.CheckPlan(p.Plan); err != nil || p.Plan == "" {
+			return nil, fmt.Errorf("parse pricing: plan %q: invalid name", p.Plan)
+		}
+		var pl Plan
+		pl.Name, pl.Source = p.Plan, p.Source
+		if p.EffectiveFrom != "" {
+			d, err := time.Parse(time.DateOnly, p.EffectiveFrom)
+			if err != nil {
+				return nil, fmt.Errorf("parse pricing: plan %s: effective_from must be YYYY-MM-DD", p.Plan)
+			}
+			pl.EffectiveFrom = d
+		}
+		key := p.Plan + "@" + pl.EffectiveFrom.Format(time.DateOnly)
+		if seen[key] {
+			return nil, fmt.Errorf("parse pricing: plan %s listed twice from the same date", p.Plan)
+		}
+		seen[key] = true
+		m, err := event.ParseMoney(p.MonthlyUSD)
+		if err != nil || m < 0 {
+			return nil, fmt.Errorf("parse pricing: plan %s: monthly_usd must be a quoted amount such as \"20\"", p.Plan)
+		}
+		if !strings.HasPrefix(p.Source, "https://") {
+			return nil, fmt.Errorf("parse pricing: plan %s: source must be the https URL of the official price page", p.Plan)
+		}
+		pl.MonthlyUSD = m
+		t.Plans = append(t.Plans, pl)
+	}
+	slices.SortFunc(t.Plans, func(a, b Plan) int {
+		if c := strings.Compare(a.Name, b.Name); c != 0 {
+			return c
+		}
+		return a.EffectiveFrom.Compare(b.EffectiveFrom)
+	})
 	return t, nil
 }
 

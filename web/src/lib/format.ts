@@ -68,9 +68,21 @@ export function toolName(key: string): string {
   return toolNames[key] ?? key;
 }
 
+const planWords: Record<string, string> = { chatgpt: "ChatGPT", claude: "Claude" };
+
+/** "claude_max_5x" → "Claude Max 5x", "chatgpt_plus" → "ChatGPT Plus". */
+export function planName(plan: string): string {
+  return plan
+    .split("_")
+    .filter(Boolean)
+    .map((w) => planWords[w] ?? (/^\d/.test(w) ? w : w[0].toUpperCase() + w.slice(1)))
+    .join(" ");
+}
+
 /** The label a breakdown or series row is shown with. */
 export function rowLabel(dimension: string, key: string, label: string): string {
   if (dimension === "tool") return toolName(key);
+  if (dimension === "model" && key.startsWith("plan:")) return `${planName(key.slice(5))} plan fee`;
   if (key === "") {
     return { repo: "No repo", team: "No team", model: "No model", person: "Unknown" }[dimension] ?? "None";
   }
