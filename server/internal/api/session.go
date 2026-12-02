@@ -122,8 +122,22 @@ func logoutHandler(o Options) http.HandlerFunc {
 	}
 }
 
-func meHandler(w http.ResponseWriter, r *http.Request) {
-	writeJSON(w, http.StatusOK, map[string]any{"user": toUserJSON(userFrom(r.Context()))})
+// meHandler returns the signed-in user and, when reports are served, the org's
+// name and reporting time zone (the dashboard counts days in it).
+func meHandler(o Options) http.HandlerFunc {
+	return func(w http.ResponseWriter, r *http.Request) {
+		out := map[string]any{"user": toUserJSON(userFrom(r.Context()))}
+		if o.Reports != nil {
+			org, err := o.Reports.OrgInfo(r.Context())
+			if err != nil {
+				o.Logger.Error("load org failed", "err", err)
+				writeError(w, http.StatusInternalServerError, "internal", "could not load the organization")
+				return
+			}
+			out["org"] = map[string]string{"name": org.Name, "reporting_tz": org.ReportingTZ}
+		}
+		writeJSON(w, http.StatusOK, out)
+	}
 }
 
 // isHTTPS reports whether the browser reached the server over HTTPS, directly

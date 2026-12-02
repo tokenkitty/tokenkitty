@@ -137,6 +137,14 @@ func TestSelfUserSeesOnlyThemselves(t *testing.T) {
 	}
 }
 
+func TestMeIncludesOrg(t *testing.T) {
+	r := &fakeReports{org: store.OrgInfo{Name: "Acme", ReportingTZ: "Europe/Berlin"}}
+	rec := getAs(reportHandler(r), adminToken, "/api/v1/me")
+	if rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), `"org":{"name":"Acme","reporting_tz":"Europe/Berlin"}`) {
+		t.Errorf("%d %s", rec.Code, rec.Body)
+	}
+}
+
 func TestSummaryEndpoint(t *testing.T) {
 	rebuilt := time.Date(2026, 11, 10, 0, 0, 0, 0, time.UTC)
 	share := 0.25

@@ -56,7 +56,7 @@ func NewHandler(o Options) http.Handler {
 		limit := newLoginLimiter()
 		mux.HandleFunc("POST /api/v1/auth/login", loginHandler(o, limit))
 		mux.HandleFunc("POST /api/v1/auth/logout", logoutHandler(o))
-		mux.HandleFunc("GET /api/v1/me", requireUser(o, meHandler))
+		mux.HandleFunc("GET /api/v1/me", requireUser(o, meHandler(o)))
 		if o.Reports != nil {
 			mux.HandleFunc("GET /api/v1/summary", requireUser(o, summaryHandler(o)))
 			mux.HandleFunc("GET /api/v1/timeseries", requireUser(o, timeseriesHandler(o)))
