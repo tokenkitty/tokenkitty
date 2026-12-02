@@ -96,6 +96,9 @@ func serve(ctx context.Context, getenv func(string) string, logOut io.Writer) er
 	}
 
 	st := store.New(db, org.ID, pricing.Default())
+	if err := st.SyncPlanPrices(ctx); err != nil {
+		return err
+	}
 	if err := bootstrapAdmin(ctx, st, cfg, logger); err != nil {
 		return err
 	}

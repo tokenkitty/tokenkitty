@@ -270,20 +270,29 @@ type sessionVals struct {
 	added                bool  // some event was added (not only removed)
 }
 
+// planKey is one plan_usage row: an actor's events on a plan in a month (D44).
+type planKey struct{ month, actor, tool, plan, billing string }
+
 type deltas struct {
 	daily    map[dailyKey]*dailyVals
 	sessions map[sessionKey]*sessionVals
+	plans    map[planKey]int64
 }
 
 func newDeltas() *deltas {
-	return &deltas{daily: map[dailyKey]*dailyVals{}, sessions: map[sessionKey]*sessionVals{}}
+	return &deltas{daily: map[dailyKey]*dailyVals{}, sessions: map[sessionKey]*sessionVals{}, plans: map[planKey]int64{}}
 }
 
 // add records a row's contribution to the rollups, with sign +1 (added) or -1 (removed).
 func (d *deltas) add(r row, sign int64, loc *time.Location) {
 	e := r.ev
-	k := dailyKey{e.OccurredAt.In(loc).Format(time.DateOnly), string(e.Source), string(e.Tool), string(e.Origin),
+	local := e.OccurredAt.In(loc)
+	k := dailyKey{local.Format(time.DateOnly), string(e.Source), string(e.Tool), string(e.Origin),
 		r.actorID, e.Repo, e.Model, string(e.BillingMode)}
+	if e.Plan != "" && (e.BillingMode == event.BillingSubscription || e.BillingMode == event.BillingSeat) {
+		month := time.Date(local.Year(), local.Month(), 1, 0, 0, 0, 0, time.UTC).Format(time.DateOnly)
+		d.plans[planKey{month, r.actorID, string(e.Tool), e.Plan, string(e.BillingMode)}] += sign
+	}
 	v := d.daily[k]
 	if v == nil {
 		v = &dailyVals{}
@@ -371,6 +380,20 @@ func (d *deltas) queue(b *pgx.Batch, orgID string) {
 			b.Queue(`DELETE FROM usage_daily WHERE org_id = $1 AND day = $2::date AND source = $3 AND tool = $4 AND origin = $5
 				AND actor_id = $6 AND repo = $7 AND model = $8 AND billing_mode = $9 AND event_count = 0`,
 				orgID, k.day, k.source, k.tool, k.origin, k.actor, k.repo, k.model, k.billing)
+		}
+	}
+	for k, n := range d.plans {
+		if n == 0 {
+			continue
+		}
+		b.Queue(`INSERT INTO plan_usage (org_id, month, actor_id, tool, plan, billing_mode, event_count)
+			VALUES ($1, $2::date, $3, $4, $5, $6, $7)
+			ON CONFLICT (org_id, month, actor_id, tool, plan, billing_mode) DO UPDATE SET
+			event_count = plan_usage.event_count + EXCLUDED.event_count`,
+			orgID, k.month, k.actor, k.tool, k.plan, k.billing, n)
+		if n < 0 {
+			b.Queue(`DELETE FROM plan_usage WHERE org_id = $1 AND month = $2::date AND actor_id = $3 AND tool = $4
+				AND plan = $5 AND billing_mode = $6 AND event_count <= 0`, orgID, k.month, k.actor, k.tool, k.plan, k.billing)
 		}
 	}
 	for k, v := range d.sessions {

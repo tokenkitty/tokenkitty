@@ -65,6 +65,21 @@ func usage(msg, session string, at time.Time, model string, tok event.Tokens) ev
 func checkRollups(t *testing.T, s *Store) {
 	t.Helper()
 	ctx := context.Background()
+	var planDiff int
+	if err := s.db.QueryRow(ctx, `
+		WITH r AS (
+			SELECT e.org_id, date_trunc('month', e.occurred_at AT TIME ZONE o.reporting_tz)::date AS month, e.actor_id,
+				e.tool, e.plan, e.billing_mode, count(*) AS n
+			FROM usage_events e JOIN orgs o ON o.id = e.org_id
+			WHERE e.plan <> '' AND e.billing_mode IN ('subscription', 'seat')
+			GROUP BY 1, 2, 3, 4, 5, 6)
+		SELECT count(*) FROM r FULL JOIN plan_usage p USING (org_id, month, actor_id, tool, plan, billing_mode)
+		WHERE r.n IS DISTINCT FROM p.event_count`).Scan(&planDiff); err != nil {
+		t.Fatal(err)
+	}
+	if planDiff != 0 {
+		t.Errorf("plan_usage differs from a recomputation in %d rows", planDiff)
+	}
 	var dailyDiff int
 	err := s.db.QueryRow(ctx, `
 		WITH recomputed AS (
