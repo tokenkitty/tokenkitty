@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { actorKind, suggestName } from "./admin";
 import type { Point } from "./api";
 import { activePreset, addDays, daysBetween, effectiveRange, emptyLists, parseFilters, presetRange, todayIn, toSearch, withList } from "./filters";
 import { formatChange, formatCount, formatPercent, formatRange, formatUSD, planName, rowLabel } from "./format";
@@ -134,5 +135,18 @@ describe("series", () => {
   it("gives each tool the same color whatever else is shown", () => {
     expect(seriesColor("codex")).toBe("var(--series-2)");
     expect(seriesColor("brand_new")).toBe("var(--series-other)");
+  });
+});
+
+describe("admin", () => {
+  it("names actor kinds", () => {
+    expect(actorKind({ kind: "api_key", device_os: null })).toBe("API key");
+    expect(actorKind({ kind: "device", device_os: "windows" })).toBe("Device (windows)");
+  });
+
+  it("suggests a name for a new person", () => {
+    expect(suggestName({ kind: "email", value: "ana.b@example.com" })).toBe("ana.b");
+    expect(suggestName({ kind: "github_login", value: "github:octocat" })).toBe("octocat");
+    expect(suggestName({ kind: "api_key", value: "key-7" })).toBe("");
   });
 });
