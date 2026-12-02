@@ -117,3 +117,46 @@ export function suggestName(a: Pick<Actor, "kind" | "value">): string {
   if (a.kind === "github_login") return a.value.replace(/^github:/, "");
   return "";
 }
+
+export interface Org {
+  name: string;
+  reporting_tz: string;
+  /** Days before this keep the boundaries of the previous time zone. */
+  rollup_rebuilt_from: string | null;
+}
+
+export interface Rebuild {
+  changed: boolean;
+  rebuilt_from: string | null;
+  rows: number;
+}
+
+export function useOrg() {
+  return useQuery({ queryKey: ["admin", "org"], queryFn: () => api<{ org: Org }>("/api/v1/org").then((r) => r.org) });
+}
+
+export function useSetTimeZone() {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (tz: string) => api<{ org: Org; rebuild: Rebuild }>("/api/v1/org", json("PATCH", { reporting_tz: tz })),
+    onSuccess: () => {
+      // days, presets and every report move to the new zone
+      void client.invalidateQueries({ queryKey: ["admin"] });
+      void client.invalidateQueries({ queryKey: ["report"] });
+      void client.invalidateQueries({ queryKey: ["me"] });
+    },
+  });
+}
+
+/** The IANA time zones this browser knows, with the current one first if it is missing. */
+export function timeZones(current: string): string[] {
+  let zones: string[];
+  try {
+    zones = (Intl as unknown as { supportedValuesOf?: (k: string) => string[] }).supportedValuesOf?.("timeZone") ?? [];
+  } catch {
+    zones = [];
+  }
+  if (!zones.includes("UTC")) zones = ["UTC", ...zones];
+  if (current && !zones.includes(current)) zones = [current, ...zones];
+  return zones;
+}

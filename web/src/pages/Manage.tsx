@@ -11,20 +11,24 @@ import {
   useCreateTeam,
   useDeletePerson,
   useDeleteTeam,
+  timeZones,
   useMapActor,
+  useOrg,
+  useSetTimeZone,
   usePeople,
   useTeams,
   useUpdatePerson,
   useUpdateTeam,
 } from "../lib/admin";
-import { formatDay } from "../lib/format";
+import { formatDate, formatDay } from "../lib/format";
 
-export type ManageTab = "people" | "teams" | "unassigned";
+export type ManageTab = "people" | "teams" | "unassigned" | "organization";
 
 const tabs: { id: ManageTab; label: string }[] = [
   { id: "people", label: "People" },
   { id: "teams", label: "Teams" },
   { id: "unassigned", label: "Unassigned" },
+  { id: "organization", label: "Organization" },
 ];
 
 /** People, teams and unassigned actors (admins only). */
@@ -48,6 +52,7 @@ export default function Manage({ tab, onTab }: { tab: ManageTab; onTab: (t: Mana
       {tab === "people" && <PeopleTab />}
       {tab === "teams" && <TeamsTab />}
       {tab === "unassigned" && <UnassignedTab />}
+      {tab === "organization" && <OrganizationTab />}
     </div>
   );
 }
@@ -434,5 +439,66 @@ function ActorRow({ actor, people }: { actor: Actor; people: Person[] }) {
         <MutationError error={map.error ?? create.error} />
       </td>
     </tr>
+  );
+}
+
+function OrganizationTab() {
+  const org = useOrg();
+  const change = useSetTimeZone();
+  const [zone, setZone] = useState<string | null>(null);
+
+  if (org.isPending) return <Loading />;
+  if (org.isError) return <ErrorText error={org.error} />;
+  const current = org.data.reporting_tz;
+  const chosen = zone ?? current;
+
+  function save(e: FormEvent) {
+    e.preventDefault();
+    if (chosen === current) return;
+    const ok = window.confirm(
+      `Count days, weeks and months in ${chosen} instead of ${current}? ` +
+        "Daily totals are rebuilt from the raw usage still kept (90 days by default). Older days keep their current boundaries and the dashboard marks them.",
+    );
+    if (ok) change.mutate(chosen, { onSuccess: () => setZone(null) });
+  }
+
+  const rebuild = change.data?.rebuild;
+  return (
+    <Card title="Organization">
+      <dl className="mb-4 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-sm">
+        <dt className="text-(--muted)">Name</dt>
+        <dd>{org.data.name}</dd>
+        <dt className="text-(--muted)">Reporting time zone</dt>
+        <dd>{current}</dd>
+      </dl>
+      <form onSubmit={save} className="flex flex-wrap items-center gap-2" aria-label="Change the reporting time zone">
+        <select aria-label="Reporting time zone" className={inputClass} value={chosen} onChange={(e) => setZone(e.target.value)}>
+          {timeZones(current).map((z) => (
+            <option key={z} value={z}>
+              {z}
+            </option>
+          ))}
+        </select>
+        <button type="submit" className={buttonClass} disabled={chosen === current || change.isPending}>
+          {change.isPending ? "Rebuilding…" : "Change time zone"}
+        </button>
+        <MutationError error={change.error} />
+      </form>
+      <p className="mt-3 text-sm text-(--muted)">
+        Days, ISO weeks and months in every report and budget are counted in this time zone, for everyone, whatever their own time zone is.
+      </p>
+      {rebuild?.changed && (
+        <p role="status" className="mt-3 text-sm text-(--ink-2)">
+          {rebuild.rebuilt_from
+            ? `Done: ${rebuild.rows} daily rows rebuilt, counted in the new time zone from ${formatDate(rebuild.rebuilt_from)} on.`
+            : "Done. There was no usage to rebuild."}
+        </p>
+      )}
+      {org.data.rollup_rebuilt_from && (
+        <p className="mt-3 text-sm text-(--muted)">
+          {`Days before ${formatDate(org.data.rollup_rebuilt_from)} keep the boundaries of an earlier time zone; reports that include them say so.`}
+        </p>
+      )}
+    </Card>
   );
 }

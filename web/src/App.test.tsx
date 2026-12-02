@@ -151,6 +151,19 @@ describe("Manage", () => {
     expect(html).toContain("New person");
   });
 
+  it("shows the reporting time zone and where a rebuild started", () => {
+    const client = admin();
+    client.setQueryData(["admin", "org"], { name: "Acme", reporting_tz: "Africa/Addis_Ababa", rollup_rebuilt_from: "2026-06-05" });
+    const html = renderToString(
+      <QueryClientProvider client={client}>
+        <Manage tab="organization" onTab={() => {}} />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain("Africa/Addis_Ababa");
+    expect(html).toContain("Change time zone");
+    expect(html).toContain("Days before Jun 5, 2026 keep the boundaries of an earlier time zone");
+  });
+
   it("is only in the navigation for admins", () => {
     const client = seeded();
     const viewer: Me = { user: { id: "u2", email: "v@example.com", role: "viewer", person_id: null }, org: { name: "Acme", reporting_tz: "UTC" } };
