@@ -27,6 +27,8 @@ type Options struct {
 	Users UserStore
 	// Reports serves the dashboard reports. Mounted only together with Users.
 	Reports ReportStore
+	// Identity serves people, teams and actors (admins only). Mounted only together with Users.
+	Identity IdentityStore
 }
 
 // NewHandler returns the server's root HTTP handler.
@@ -62,6 +64,9 @@ func NewHandler(o Options) http.Handler {
 			mux.HandleFunc("GET /api/v1/timeseries", requireUser(o, timeseriesHandler(o)))
 			mux.HandleFunc("GET /api/v1/breakdown", requireUser(o, breakdownHandler(o)))
 			mux.HandleFunc("GET /api/v1/export.csv", requireUser(o, exportHandler(o)))
+		}
+		if o.Identity != nil {
+			mountIdentity(mux, o)
 		}
 	}
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
