@@ -121,20 +121,24 @@ type Tokens struct {
 // It has no free-text field, and decoding rejects unknown fields, so content
 // such as prompts or file paths cannot be sent.
 type UsageEvent struct {
-	EventID          string      `json:"event_id"`
-	Source           Source      `json:"source"`
-	Tool             Tool        `json:"tool"`
-	Origin           Origin      `json:"origin"`
-	Granularity      Granularity `json:"granularity"`
-	OccurredAt       time.Time   `json:"occurred_at"`
-	SessionID        string      `json:"session_id,omitempty"`
-	Repo             string      `json:"repo,omitempty"`
-	Model            string      `json:"model,omitempty"`
-	Provider         Provider    `json:"provider"`
-	Tokens           Tokens      `json:"tokens"`
-	Requests         int64       `json:"requests"`
-	CostReportedUSD  *Money      `json:"cost_reported_usd,omitempty"`
-	BillingMode      BillingMode `json:"billing_mode"`
-	CollectorVersion string      `json:"collector_version,omitempty"`
-	SourceVersion    string      `json:"source_version,omitempty"`
+	EventID         string      `json:"event_id"`
+	Source          Source      `json:"source"`
+	Tool            Tool        `json:"tool"`
+	Origin          Origin      `json:"origin"`
+	Granularity     Granularity `json:"granularity"`
+	OccurredAt      time.Time   `json:"occurred_at"`
+	SessionID       string      `json:"session_id,omitempty"`
+	Repo            string      `json:"repo,omitempty"`
+	Model           string      `json:"model,omitempty"`
+	Provider        Provider    `json:"provider"`
+	Tokens          Tokens      `json:"tokens"`
+	Requests        int64       `json:"requests"`
+	CostReportedUSD *Money      `json:"cost_reported_usd,omitempty"`
+	BillingMode     BillingMode `json:"billing_mode"`
+	// Plan names the subscription or seat plan that paid for the usage, such
+	// as "claude_pro" or "chatgpt_plus": lowercase letters, digits and
+	// underscores. Set only with billing mode subscription or seat (D43).
+	Plan             string `json:"plan,omitempty"`
+	CollectorVersion string `json:"collector_version,omitempty"`
+	SourceVersion    string `json:"source_version,omitempty"`
 }

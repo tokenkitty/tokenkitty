@@ -41,7 +41,13 @@ func TestValidateAcceptsValidEvents(t *testing.T) {
 	noRemote := validLocal()
 	noRemote.Repo = "local/3f2a9c1b7d0e"
 
-	for name, e := range map[string]UsageEvent{"local": local, "api": api, "local repo hash": noRemote} {
+	withPlan := validLocal()
+	withPlan.Plan = "claude_max_20x"
+
+	seat := validLocal()
+	seat.BillingMode, seat.Plan = BillingSeat, "claude_team_premium"
+
+	for name, e := range map[string]UsageEvent{"local": local, "api": api, "local repo hash": noRemote, "subscription plan": withPlan, "seat plan": seat} {
 		t.Run(name, func(t *testing.T) {
 			if err := e.Validate(); err != nil {
 				t.Fatalf("Validate() = %v, want nil", err)
@@ -65,6 +71,11 @@ func TestValidateRejects(t *testing.T) {
 		{"unknown granularity", func(e *UsageEvent) { e.Granularity = "hourly" }, "granularity"},
 		{"unknown provider", func(e *UsageEvent) { e.Provider = "acme" }, "provider"},
 		{"empty billing mode", func(e *UsageEvent) { e.BillingMode = "" }, "billing_mode"},
+		{"plan without a subscription", func(e *UsageEvent) { e.BillingMode = BillingAPI; e.Plan = "claude_pro" }, "plan"},
+		{"plan uppercase", func(e *UsageEvent) { e.BillingMode = BillingSubscription; e.Plan = "Claude_Pro" }, "plan"},
+		{"plan with spaces", func(e *UsageEvent) { e.BillingMode = BillingSubscription; e.Plan = "claude pro" }, "plan"},
+		{"plan starting with a digit", func(e *UsageEvent) { e.BillingMode = BillingSubscription; e.Plan = "5x" }, "plan"},
+		{"plan too long", func(e *UsageEvent) { e.BillingMode = BillingSubscription; e.Plan = strings.Repeat("a", 41) }, "plan"},
 		{"missing time", func(e *UsageEvent) { e.OccurredAt = time.Time{} }, "occurred_at"},
 		{"non-utc time", func(e *UsageEvent) { e.OccurredAt = e.OccurredAt.In(berlin) }, "occurred_at"},
 		{"negative input", func(e *UsageEvent) { e.Tokens.Input = -1 }, "tokens.input"},

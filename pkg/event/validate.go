@@ -98,6 +98,12 @@ func (e *UsageEvent) Validate() error {
 	if err := checkToken(e.SourceVersion, maxVersionLen); err != nil {
 		return fieldErr("source_version", "%v", err)
 	}
+	if err := CheckPlan(e.Plan); err != nil {
+		return fieldErr("plan", "%v", err)
+	}
+	if e.Plan != "" && e.BillingMode != BillingSubscription && e.BillingMode != BillingSeat {
+		return fieldErr("plan", "is only allowed with billing mode subscription or seat")
+	}
 	if e.Origin == OriginLocal && e.CollectorVersion == "" {
 		return fieldErr("collector_version", "is required for local events")
 	}
@@ -124,6 +130,28 @@ func checkModel(s string) error {
 	}
 	if s != strings.ToLower(s) {
 		return fmt.Errorf("must be lowercase")
+	}
+	return nil
+}
+
+// maxPlanLen bounds a plan name such as "claude_max_20x".
+const maxPlanLen = 40
+
+// CheckPlan reports whether s is empty or a valid plan name: lowercase
+// letters, digits and underscores, starting with a letter.
+func CheckPlan(s string) error {
+	if s == "" {
+		return nil
+	}
+	if len(s) > maxPlanLen {
+		return fmt.Errorf("longer than %d characters", maxPlanLen)
+	}
+	for i, r := range s {
+		letter := r >= 'a' && r <= 'z'
+		other := r >= '0' && r <= '9' || r == '_'
+		if !letter && (i == 0 || !other) {
+			return fmt.Errorf("must be lowercase letters, digits and underscores, starting with a letter")
+		}
 	}
 	return nil
 }
