@@ -29,6 +29,8 @@ type Options struct {
 	Reports ReportStore
 	// Identity serves people, teams and actors (admins only). Mounted only together with Users.
 	Identity IdentityStore
+	// Org serves the organization settings (admins only). Mounted only together with Users.
+	Org OrgStore
 }
 
 // NewHandler returns the server's root HTTP handler.
@@ -67,6 +69,9 @@ func NewHandler(o Options) http.Handler {
 		}
 		if o.Identity != nil {
 			mountIdentity(mux, o)
+		}
+		if o.Org != nil {
+			mountOrg(mux, o)
 		}
 	}
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {

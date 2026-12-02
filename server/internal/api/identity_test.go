@@ -220,3 +220,49 @@ func TestActorEndpoints(t *testing.T) {
 		}
 	}
 }
+
+type fakeOrg struct {
+	info store.OrgInfo
+	tz   string
+	by   string
+	err  error
+	res  store.TZChange
+}
+
+func (f *fakeOrg) OrgInfo(context.Context) (store.OrgInfo, error) { return f.info, nil }
+func (f *fakeOrg) SetReportingTZ(_ context.Context, by, tz string) (store.TZChange, error) {
+	f.by, f.tz = by, tz
+	if f.err != nil {
+		return store.TZChange{}, f.err
+	}
+	f.info.ReportingTZ = tz
+	return f.res, nil
+}
+
+func TestOrgEndpoints(t *testing.T) {
+	from := time.Date(2026, 6, 5, 0, 0, 0, 0, time.UTC)
+	f := &fakeOrg{info: store.OrgInfo{Name: "Acme", ReportingTZ: "UTC"}, res: store.TZChange{Changed: true, RebuiltFrom: &from, DaysRebuilt: 42}}
+	u := newFakeUsers()
+	u.sessions[auth.Hash(adminToken)] = "admin@example.com"
+	u.sessions[auth.Hash("tk_ses_viewer")] = "oidc@example.com"
+	h := NewHandler(Options{Logger: slog.New(slog.DiscardHandler), Ready: func(context.Context) error { return nil }, Users: u, Org: f})
+
+	if rec := send(h, adminToken, "GET", "/api/v1/org", ""); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"rollup_rebuilt_from":null`) {
+		t.Errorf("get: %d %s", rec.Code, rec.Body)
+	}
+	if rec := send(h, "tk_ses_viewer", "PATCH", "/api/v1/org", `{"reporting_tz":"Asia/Tokyo"}`); rec.Code != 403 {
+		t.Errorf("viewer: %d", rec.Code)
+	}
+	rec := send(h, adminToken, "PATCH", "/api/v1/org", `{"reporting_tz":"Asia/Tokyo"}`)
+	if rec.Code != 200 || f.tz != "Asia/Tokyo" || f.by != "u1" ||
+		!strings.Contains(rec.Body.String(), `"rebuilt_from":"2026-06-05"`) || !strings.Contains(rec.Body.String(), `"rows":42`) {
+		t.Errorf("patch: %d %s", rec.Code, rec.Body)
+	}
+	if rec := send(h, adminToken, "PATCH", "/api/v1/org", `{}`); rec.Code != 400 {
+		t.Errorf("missing field: %d", rec.Code)
+	}
+	f.err = store.ErrBadTimeZone
+	if rec := send(h, adminToken, "PATCH", "/api/v1/org", `{"reporting_tz":"Mars/Olympus"}`); rec.Code != 400 || !strings.Contains(rec.Body.String(), "reporting_tz") {
+		t.Errorf("bad zone: %d %s", rec.Code, rec.Body)
+	}
+}
