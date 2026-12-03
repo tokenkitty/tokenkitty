@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actorKind, suggestName, timeZones } from "./admin";
+import { actorKind, suggestName, timeZones, typedValues } from "./admin";
 import type { Point } from "./api";
 import { activePreset, addDays, daysBetween, effectiveRange, emptyLists, parseFilters, presetRange, todayIn, toSearch, withList } from "./filters";
 import { formatChange, formatCount, formatPercent, formatRange, formatUSD, planName, rowLabel } from "./format";
@@ -148,6 +148,10 @@ describe("admin", () => {
     expect(suggestName({ kind: "email", value: "ana.b@example.com" })).toBe("ana.b");
     expect(suggestName({ kind: "github_login", value: "github:octocat" })).toBe("octocat");
     expect(suggestName({ kind: "api_key", value: "key-7" })).toBe("");
+  });
+
+  it("sends only the credential fields that were typed", () => {
+    expect(typedValues({ api_key: " sk-1 ", org: "", codex_keys: "  " })).toEqual({ api_key: "sk-1" });
   });
 
   it("lists time zones with UTC and the current one", () => {

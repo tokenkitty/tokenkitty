@@ -6,6 +6,7 @@ import type { Breakdown, Me, Summary, Timeseries } from "./lib/api";
 import { emptyLists, type Filters } from "./lib/filters";
 import { reportKey } from "./lib/queries";
 import BreakdownPage from "./pages/BreakdownPage";
+import Integrations from "./pages/Integrations";
 import Manage from "./pages/Manage";
 import Overview from "./pages/Overview";
 
@@ -172,5 +173,69 @@ describe("Manage", () => {
     const adminClient = seeded();
     adminClient.setQueryData(["me"], { ...viewer, user: { ...viewer.user, role: "admin" } });
     expect(renderToString(<App client={adminClient} />)).toContain("Manage");
+  });
+});
+
+describe("Integrations", () => {
+  function client(secretKeySet: boolean): QueryClient {
+    const c = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    c.setQueryData(["admin", "integrations"], {
+      secret_key_set: secretKeySet,
+      integrations: [
+        {
+          name: "anthropic",
+          label: "Anthropic (Claude Console or Claude Enterprise)",
+          fields: [{ name: "api_key", label: "Admin API key", secret: true, required: true, help: "Only an organization admin can create one." }],
+          configured: true,
+          credentials_set: ["api_key"],
+          enabled: true,
+          imported_until: "2026-12-03T12:00:00Z",
+          last_run_at: "2026-12-03T12:00:00Z",
+          last_success_at: "2026-12-03T11:00:00Z",
+          last_error: "Anthropic API error 503: overloaded_error: try later",
+          last_imported: 1234,
+          running: false,
+        },
+        {
+          name: "openai",
+          label: "OpenAI API",
+          fields: [{ name: "admin_key", label: "Admin API key", secret: true, required: true }],
+          configured: false,
+          credentials_set: [],
+          enabled: false,
+          imported_until: null,
+          last_run_at: null,
+          last_success_at: null,
+          last_error: null,
+          last_imported: 0,
+          running: false,
+        },
+      ],
+    });
+    return c;
+  }
+
+  it("shows each integration's state, without any stored key", () => {
+    const html = renderToString(
+      <QueryClientProvider client={client(true)}>
+        <Integrations />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain("Anthropic (Claude Console or Claude Enterprise)");
+    expect(html).toContain("Saved. Type to replace it.");
+    expect(html).toContain("overloaded_error");
+    expect(html).toContain("1,234 rows");
+    expect(html).toContain("Turn off");
+    expect(html).toContain("Not set up");
+    expect(html).not.toContain("TOKENKITTY_SECRET_KEY");
+  });
+
+  it("explains the secret key when it is missing", () => {
+    const html = renderToString(
+      <QueryClientProvider client={client(false)}>
+        <Integrations />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain("Set TOKENKITTY_SECRET_KEY on the server");
   });
 });

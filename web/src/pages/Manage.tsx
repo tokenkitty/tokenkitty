@@ -21,13 +21,15 @@ import {
   useUpdateTeam,
 } from "../lib/admin";
 import { formatDate, formatDay } from "../lib/format";
+import IntegrationsTab from "./Integrations";
 
-export type ManageTab = "people" | "teams" | "unassigned" | "organization";
+export type ManageTab = "people" | "teams" | "unassigned" | "integrations" | "organization";
 
 const tabs: { id: ManageTab; label: string }[] = [
   { id: "people", label: "People" },
   { id: "teams", label: "Teams" },
   { id: "unassigned", label: "Unassigned" },
+  { id: "integrations", label: "Integrations" },
   { id: "organization", label: "Organization" },
 ];
 
@@ -52,6 +54,7 @@ export default function Manage({ tab, onTab }: { tab: ManageTab; onTab: (t: Mana
       {tab === "people" && <PeopleTab />}
       {tab === "teams" && <TeamsTab />}
       {tab === "unassigned" && <UnassignedTab />}
+      {tab === "integrations" && <IntegrationsTab />}
       {tab === "organization" && <OrganizationTab />}
     </div>
   );

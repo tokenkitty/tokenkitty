@@ -160,3 +160,76 @@ export function timeZones(current: string): string[] {
   if (current && !zones.includes(current)) zones = [current, ...zones];
   return zones;
 }
+
+export interface IntegrationField {
+  name: string;
+  label: string;
+  secret: boolean;
+  required: boolean;
+  help?: string;
+}
+
+export interface Integration {
+  name: string;
+  label: string;
+  fields: IntegrationField[];
+  configured: boolean;
+  credentials_set: string[];
+  enabled: boolean;
+  imported_until: string | null;
+  last_run_at: string | null;
+  last_success_at: string | null;
+  last_error: string | null;
+  last_imported: number;
+  running: boolean;
+}
+
+export interface RunResult {
+  from: string;
+  to: string;
+  fetched: number;
+  accepted: number;
+  duplicates: number;
+  rejected: number;
+  error?: string;
+}
+
+export function useIntegrations() {
+  return useQuery({
+    queryKey: ["admin", "integrations"],
+    queryFn: () => api<{ integrations: Integration[]; secret_key_set: boolean }>("/api/v1/integrations"),
+  });
+}
+
+export function useSaveIntegration() {
+  return useAdminMutation(({ name, enabled, credentials }: { name: string; enabled?: boolean; credentials?: Record<string, string> }) =>
+    api<{ integration: Integration }>(`/api/v1/integrations/${name}`, json("PUT", { enabled, credentials })),
+  );
+}
+
+export function useRemoveIntegration() {
+  return useAdminMutation((name: string) => api<void>(`/api/v1/integrations/${name}`, json("DELETE")));
+}
+
+export function useTestIntegration() {
+  return useMutation({
+    mutationFn: ({ name, credentials }: { name: string; credentials: Record<string, string> }) =>
+      api<{ ok: boolean; message?: string }>(`/api/v1/integrations/${name}/test`, json("POST", { credentials })),
+  });
+}
+
+export function useRunIntegration() {
+  // a vendor failure mid-run answers 502 with the counts; show it as a result, not a crash
+  return useAdminMutation(async (name: string) => {
+    const res = await fetch(`/api/v1/integrations/${name}/run`, { method: "POST", credentials: "same-origin", headers: { Accept: "application/json" } });
+    const body = (await res.json().catch(() => ({}))) as { error?: string | { message?: string } };
+    if (res.ok || res.status === 502) return body as RunResult;
+    const message = typeof body.error === "object" ? body.error.message : body.error;
+    throw new Error(message || `run failed (${res.status})`);
+  });
+}
+
+/** Only the fields that were typed in: empty inputs keep the saved values. */
+export function typedValues(values: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim() !== "").map(([k, v]) => [k, v.trim()]));
+}
