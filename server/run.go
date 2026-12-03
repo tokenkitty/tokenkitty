@@ -16,6 +16,7 @@ import (
 	"github.com/tokenkitty/tokenkitty/server/internal/auth"
 	"github.com/tokenkitty/tokenkitty/server/internal/config"
 	"github.com/tokenkitty/tokenkitty/server/internal/importers"
+	"github.com/tokenkitty/tokenkitty/server/internal/importers/anthropic"
 	"github.com/tokenkitty/tokenkitty/server/internal/store"
 	"github.com/tokenkitty/tokenkitty/server/webui"
 )
@@ -103,7 +104,9 @@ func serve(ctx context.Context, getenv func(string) string, logOut io.Writer) er
 			return err
 		}
 	}
-	imports := &importers.Service{Store: st, Box: box, Importers: importers.All(), Logger: logger}
+	imports := &importers.Service{Store: st, Box: box, Logger: logger, Importers: []importers.Importer{
+		&anthropic.Importer{Version: buildinfo.Version},
+	}}
 	go imports.Schedule(ctx, importers.DefaultEvery)
 	if err := st.SyncPlanPrices(ctx); err != nil {
 		return err

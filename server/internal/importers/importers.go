@@ -106,9 +106,6 @@ func (s *Service) lookup(name string) (Importer, bool) {
 // CanStoreCredentials reports whether TOKENKITTY_SECRET_KEY is set.
 func (s *Service) CanStoreCredentials() bool { return s.Box != nil }
 
-// All returns the importers this server offers. Vendors are added in M3.2 to M3.6.
-func All() []Importer { return nil }
-
 // Status is an importer as the admin sees it. Credential values are never included.
 type Status struct {
 	Name, Label    string
