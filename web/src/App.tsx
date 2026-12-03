@@ -58,7 +58,7 @@ export function Dashboard({ me }: { me: Me }) {
 
   const isAdmin = me.user.role === "admin";
   const manageTab = path.startsWith("/manage/") ? (path.slice("/manage/".length) as ManageTab) : null;
-  const managing = isAdmin && manageTab !== null && ["people", "teams", "unassigned", "organization"].includes(manageTab);
+  const managing = isAdmin && manageTab !== null && ["people", "teams", "unassigned", "integrations", "organization"].includes(manageTab);
   const nav = isAdmin ? [...pages, { path: "/manage/people", label: "Manage" }] : pages;
 
   let page;
