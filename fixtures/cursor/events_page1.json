@@ -1,0 +1,26 @@
+{
+  "totalUsageEventsCount": 6,
+  "pagination": {"numPages": 2, "currentPage": 1, "pageSize": 1000, "hasNextPage": true, "hasPreviousPage": false},
+  "usageEvents": [
+    {
+      "timestamp": "1763631000000", "userEmail": "Developer@Company.com", "conversationId": "8f2e4a1b-6c3d-4e5f-9a7b-2d1c8e6f4a3b",
+      "model": "claude-4.5-sonnet", "kind": "Usage-based", "maxMode": true, "requestsCosts": 5, "isTokenBasedCall": true,
+      "isChargeable": true, "isHeadless": false,
+      "tokenUsage": {"inputTokens": 126, "outputTokens": 450, "cacheWriteTokens": 6112, "cacheReadTokens": 11964, "totalCents": 20.18232},
+      "chargedCents": 21.36232, "cursorTokenFee": 1.18, "product": "cursor"
+    },
+    {
+      "timestamp": "1763631000000", "userEmail": "Developer@Company.com", "conversationId": "8f2e4a1b-6c3d-4e5f-9a7b-2d1c8e6f4a3b",
+      "model": "claude-4.5-sonnet", "kind": "Usage-based", "maxMode": true, "requestsCosts": 5, "isTokenBasedCall": true,
+      "isChargeable": true, "isHeadless": false,
+      "tokenUsage": {"inputTokens": 10, "outputTokens": 20, "cacheWriteTokens": 0, "cacheReadTokens": 0, "totalCents": 1.5},
+      "chargedCents": 1.5, "product": "cursor"
+    },
+    {
+      "timestamp": "1763630000000", "userEmail": "admin@company.com",
+      "model": "claude-4-sonnet-thinking", "kind": "Included in Business", "maxMode": true, "requestsCosts": 1.4,
+      "isTokenBasedCall": false, "isChargeable": false, "isHeadless": false, "chargedCents": 8, "product": "cursor"
+    }
+  ],
+  "period": {"startDate": 1763596800000, "endDate": 1763683199999}
+}
