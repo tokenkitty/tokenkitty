@@ -33,16 +33,16 @@ func LocalID(source Source, sessionID, turnID string) string {
 }
 
 // AggregateID returns the event_id for an aggregated row from a vendor API,
-// such as one user's daily total for one model. actorKey is the vendor's user,
+// such as one user's daily total for one model. actorRef is the vendor's user,
 // email or API key ID; day is the vendor's calendar date.
-func AggregateID(source Source, actorKey string, day time.Time, model string) string {
-	return newID(idScheme, string(OriginAPI), string(source), actorKey, day.Format(time.DateOnly), model)
+func AggregateID(source Source, actorRef string, day time.Time, model string) string {
+	return newID(idScheme, string(OriginAPI), string(source), actorRef, day.Format(time.DateOnly), model)
 }
 
 // HourlyID returns the event_id for a vendor's hourly total for one actor,
 // product and model. hour is the bucket's start, in UTC.
-func HourlyID(source Source, actorKey string, hour time.Time, product, model string) string {
-	return newID(idScheme, string(OriginAPI), string(source), "hourly", actorKey, hour.UTC().Format(time.RFC3339), product, model)
+func HourlyID(source Source, actorRef string, hour time.Time, product, model string) string {
+	return newID(idScheme, string(OriginAPI), string(source), "hourly", actorRef, hour.UTC().Format(time.RFC3339), product, model)
 }
 
 // TurnID returns the event_id for an API event that has its own vendor event ID.

@@ -130,8 +130,8 @@ func (i *Importer) fetchSpan(ctx context.Context, c importers.Credentials, from,
 		if err != nil {
 			return nil
 		}
-		actor, key := actorOf(r.Group.Actor)
-		k := rowKey{hour.UTC(), key, str(r.Group.Product), strings.ToLower(str(r.Group.Model))}
+		actor, ref := actorOf(r.Group.Actor)
+		k := rowKey{hour.UTC(), ref, str(r.Group.Product), strings.ToLower(str(r.Group.Model))}
 		j := rows[k]
 		if j == nil {
 			j = &joined{actor: actor, product: k.product, model: k.model}
@@ -297,7 +297,7 @@ func actorOf(raw json.RawMessage) (event.Actor, string) {
 		Email            *string `json:"email_address"`
 		UserID           string  `json:"user_id"`
 		ServiceAccountID string  `json:"service_account_id"`
-		APIKeyID         string  `json:"api_key_id"`
+		KeyRef           string  `json:"api_key_id"`
 		Subject          *string `json:"subject"`
 		Provider         struct {
 			Type string `json:"type"`
@@ -323,7 +323,7 @@ func actorOf(raw json.RawMessage) (event.Actor, string) {
 	case "service_account_actor":
 		return external(a.ServiceAccountID, event.ActorVendorUser)
 	case "api_actor":
-		return external(a.APIKeyID, event.ActorAPIKey)
+		return external(a.KeyRef, event.ActorAPIKey)
 	case "federated_actor":
 		if a.Subject != nil && a.Provider.Type != "" {
 			return external(a.Provider.Type+":"+*a.Subject, event.ActorVendorUser)
