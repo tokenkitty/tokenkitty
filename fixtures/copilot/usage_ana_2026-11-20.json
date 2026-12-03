@@ -1,0 +1,8 @@
+{
+  "timePeriod": {"year": 2026, "month": 11, "day": 20}, "organization": "acme", "user": "ana-dev",
+  "usageItems": [
+    {"product": "copilot", "sku": "copilot_ai_credit", "model": "Claude-Sonnet-5", "unitType": "credits", "pricePerUnit": 0.01,
+     "grossQuantity": 200, "grossAmount": 2.0, "discountQuantity": 0, "discountAmount": 0, "netQuantity": 200, "netAmount": 2.0,
+     "tokenInput": 600, "tokenOutput": 120, "tokenCacheRead": 2400, "tokenCacheWrite": 0}
+  ]
+}
