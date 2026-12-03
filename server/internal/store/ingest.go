@@ -9,6 +9,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"github.com/tokenkitty/tokenkitty/internal/id"
 	"github.com/tokenkitty/tokenkitty/pkg/event"
 )
 
@@ -16,6 +17,7 @@ import (
 type IngestResult struct {
 	Accepted   int // new events, or events whose values changed
 	Duplicates int // events already stored with the same values
+	Rejected   int // imported events that failed validation (IngestImported only)
 }
 
 // row is one usage_events row: the event, who it belongs to, and our estimate.
@@ -37,8 +39,22 @@ type row struct {
 // actor) come from the earliest copy and token counts from the most complete
 // copy, the one with the most output tokens.
 func (s *Store) Ingest(ctx context.Context, d Device, events []event.UsageEvent) (IngestResult, error) {
+	return s.ingest(ctx, len(events), false, func(context.Context, pgx.Tx) ([]row, error) {
+		rows := make([]row, len(events))
+		for i, e := range events {
+			rows[i] = row{ev: e, deviceID: d.ID, actorID: d.ActorID}
+		}
+		return rows, nil
+	})
+}
+
+// ingest is the transaction shared by every way events arrive. prepare builds
+// the rows inside the transaction (an importer resolves actors there). With
+// replace, a stored event is replaced by the new copy instead of merged: a
+// vendor's latest numbers are the corrected ones.
+func (s *Store) ingest(ctx context.Context, n int, replace bool, prepare func(context.Context, pgx.Tx) ([]row, error)) (IngestResult, error) {
 	var res IngestResult
-	if len(events) == 0 {
+	if n == 0 {
 		return res, nil
 	}
 	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
@@ -56,9 +72,13 @@ func (s *Store) Ingest(ctx context.Context, d Device, events []event.UsageEvent)
 			return fmt.Errorf("org time zone %q: %w", tz, err)
 		}
 
-		ids := make([]string, len(events))
-		for i, e := range events {
-			ids[i] = e.EventID
+		incoming, err := prepare(ctx, tx)
+		if err != nil {
+			return err
+		}
+		ids := make([]string, len(incoming))
+		for i, r := range incoming {
+			ids[i] = r.ev.EventID
 		}
 		current, err := s.loadEvents(ctx, tx, ids)
 		if err != nil {
@@ -67,11 +87,12 @@ func (s *Store) Ingest(ctx context.Context, d Device, events []event.UsageEvent)
 
 		deltas := newDeltas()
 		batch := &pgx.Batch{}
-		for _, e := range events {
-			next := row{ev: e, deviceID: d.ID, actorID: d.ActorID}
-			old, had := current[e.EventID]
+		for _, next := range incoming {
+			old, had := current[next.ev.EventID]
 			if had {
-				next = mergeRows(old, next)
+				if !replace {
+					next = mergeRows(old, next)
+				}
 				if sameEvent(old, next) {
 					res.Duplicates++
 					continue
@@ -81,7 +102,7 @@ func (s *Store) Ingest(ctx context.Context, d Device, events []event.UsageEvent)
 			s.estimate(&next)
 			deltas.add(next, +1, loc)
 			queueUpsertEvent(batch, s.orgID, next)
-			current[e.EventID] = next
+			current[next.ev.EventID] = next
 			res.Accepted++
 		}
 		deltas.queue(batch, s.orgID)
@@ -421,4 +442,79 @@ func (d *deltas) queue(b *pgx.Batch, orgID string) {
 				orgID, k.source, k.session)
 		}
 	}
+}
+
+// IngestImported stores events built by a vendor API importer (D15). Each
+// event's actor is resolved from the vendor's identifiers, in order: email,
+// vendor user, API key, else the source's catch-all "unknown:<source>"
+// actor (DATA_MODEL §2). A new email actor is linked to the person with the
+// same primary email, ignoring case (D13). Invalid events are skipped and
+// counted in Rejected. A stored event is replaced by the new copy, so a
+// vendor's corrections flow into the rollups.
+func (s *Store) IngestImported(ctx context.Context, events []event.ImportedEvent) (IngestResult, error) {
+	valid := make([]event.ImportedEvent, 0, len(events))
+	rejected := 0
+	for _, e := range events {
+		if err := e.Validate(); err != nil {
+			rejected++
+			continue
+		}
+		valid = append(valid, e)
+	}
+	res, err := s.ingest(ctx, len(valid), true, func(ctx context.Context, tx pgx.Tx) ([]row, error) {
+		cache := map[[2]string]string{}
+		rows := make([]row, len(valid))
+		for i, e := range valid {
+			kind, value := importedActor(e)
+			key := [2]string{kind, value}
+			actorID, ok := cache[key]
+			if !ok {
+				var err error
+				if actorID, err = s.ensureActor(ctx, tx, kind, value); err != nil {
+					return nil, err
+				}
+				cache[key] = actorID
+			}
+			rows[i] = row{ev: e.UsageEvent, actorID: actorID}
+		}
+		return rows, nil
+	})
+	res.Rejected = rejected
+	return res, err
+}
+
+// importedActor picks the actor kind and value for an imported event.
+func importedActor(e event.ImportedEvent) (kind, value string) {
+	a := e.Actor
+	switch {
+	case a.Email != "":
+		return "email", a.Email
+	case a.ExternalID != "" && a.Kind == event.ActorVendorUser:
+		return "vendor_user", string(e.Source) + ":" + a.ExternalID
+	case a.ExternalID != "" && a.Kind == event.ActorAPIKey:
+		return "api_key", string(e.Source) + ":" + a.ExternalID
+	}
+	return "unknown", "unknown:" + string(e.Source)
+}
+
+// ensureActor returns the id of an actor, creating it if needed. A new email
+// actor is linked to the person whose primary email matches, ignoring case;
+// an existing actor's person is never changed (an admin's mapping wins).
+func (s *Store) ensureActor(ctx context.Context, tx pgx.Tx, kind, value string) (string, error) {
+	var actorID string
+	err := tx.QueryRow(ctx, `
+		WITH ins AS (
+			INSERT INTO actors (id, org_id, kind, value, person_id)
+			VALUES ($1, $2, $3, $4,
+				CASE WHEN $3 = 'email' THEN (SELECT p.id FROM people p WHERE p.org_id = $2 AND lower(p.primary_email) = lower($4) LIMIT 1) END)
+			ON CONFLICT (org_id, kind, value) DO NOTHING
+			RETURNING id::text)
+		SELECT id FROM ins
+		UNION ALL
+		SELECT id::text FROM actors WHERE org_id = $2 AND kind = $3 AND value = $4
+		LIMIT 1`, id.New(), s.orgID, kind, value).Scan(&actorID)
+	if err != nil {
+		return "", fmt.Errorf("resolve actor: %w", err)
+	}
+	return actorID, nil
 }
