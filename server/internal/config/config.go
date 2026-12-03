@@ -30,6 +30,9 @@ type Config struct {
 	// They are ignored once any account exists. Set both or neither.
 	AdminEmail    string
 	AdminPassword string
+	// SecretKey encrypts integration credentials at rest (TOKENKITTY_SECRET_KEY,
+	// at least 32 characters). Without it, integrations cannot be configured.
+	SecretKey string
 }
 
 // Load reads the configuration through getenv (os.Getenv in production).
@@ -49,6 +52,7 @@ func Load(getenv func(string) string) (Config, error) {
 		AdminEmail:  strings.ToLower(get("TOKENKITTY_ADMIN_EMAIL", "")),
 		// not trimmed: spaces may be part of a password
 		AdminPassword: getenv("TOKENKITTY_ADMIN_PASSWORD"),
+		SecretKey:     strings.TrimSpace(getenv("TOKENKITTY_SECRET_KEY")),
 	}
 
 	var errs []error
@@ -73,6 +77,9 @@ func Load(getenv func(string) string) (Config, error) {
 		if err := auth.CheckPasswordPolicy(c.AdminPassword); err != nil {
 			errs = append(errs, fmt.Errorf("TOKENKITTY_ADMIN_PASSWORD: %w", err))
 		}
+	}
+	if c.SecretKey != "" && len(c.SecretKey) < auth.MinSecretKeyLen {
+		errs = append(errs, fmt.Errorf("TOKENKITTY_SECRET_KEY must be at least %d characters (for example: openssl rand -hex 32)", auth.MinSecretKeyLen))
 	}
 	return c, errors.Join(errs...)
 }

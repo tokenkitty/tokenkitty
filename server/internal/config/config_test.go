@@ -54,6 +54,7 @@ func TestLoadErrors(t *testing.T) {
 		{"admin password only", map[string]string{"DATABASE_URL": "x", "TOKENKITTY_ADMIN_PASSWORD": "long enough pass"}, []string{"TOKENKITTY_ADMIN_EMAIL"}},
 		{"bad admin email", map[string]string{"DATABASE_URL": "x", "TOKENKITTY_ADMIN_EMAIL": "admin", "TOKENKITTY_ADMIN_PASSWORD": "long enough pass"}, []string{"TOKENKITTY_ADMIN_EMAIL"}},
 		{"short admin password", map[string]string{"DATABASE_URL": "x", "TOKENKITTY_ADMIN_EMAIL": "a@example.com", "TOKENKITTY_ADMIN_PASSWORD": "short"}, []string{"TOKENKITTY_ADMIN_PASSWORD", "12"}},
+		{"short secret key", map[string]string{"DATABASE_URL": "x", "TOKENKITTY_SECRET_KEY": "too-short"}, []string{"TOKENKITTY_SECRET_KEY", "32"}},
 		{"several at once", map[string]string{"TOKENKITTY_LOG_LEVEL": "loud"}, []string{"DATABASE_URL", "TOKENKITTY_LOG_LEVEL"}},
 	}
 	for _, tt := range tests {
