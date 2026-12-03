@@ -1,0 +1,8 @@
+{
+  "object": "list",
+  "data": [
+    {"object": "organization.user", "id": "user_ana", "name": "Ana", "email": "Ana@Example.com", "role": "owner", "added_at": 1711471533},
+    {"object": "organization.user", "id": "user_svc", "name": "CI", "email": null, "role": "reader", "added_at": 1711471533, "is_service_account": true}
+  ],
+  "first_id": "user_ana", "last_id": "user_svc", "has_more": false
+}
