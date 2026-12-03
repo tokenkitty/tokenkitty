@@ -306,11 +306,13 @@ func actorOf(raw json.RawMessage) (event.Actor, string) {
 	if len(raw) == 0 || string(raw) == "null" || json.Unmarshal(raw, &a) != nil {
 		return event.Actor{}, ""
 	}
-	external := func(id string, kind event.ActorKind) (event.Actor, string) {
+	// the reference that goes into the event id uses its own prefix, so the
+	// id never depends on how actor kinds are named
+	external := func(id string, kind event.ActorKind, refPrefix string) (event.Actor, string) {
 		if !usable(id) {
 			return event.Actor{}, ""
 		}
-		return event.Actor{ExternalID: id, Kind: kind}, string(kind) + ":" + id
+		return event.Actor{ExternalID: id, Kind: kind}, refPrefix + ":" + id
 	}
 	switch a.Type {
 	case "user_actor":
@@ -319,14 +321,14 @@ func actorOf(raw json.RawMessage) (event.Actor, string) {
 				return event.Actor{Email: email}, "email:" + email
 			}
 		}
-		return external(a.UserID, event.ActorVendorUser)
+		return external(a.UserID, event.ActorVendorUser, "vendor_user")
 	case "service_account_actor":
-		return external(a.ServiceAccountID, event.ActorVendorUser)
+		return external(a.ServiceAccountID, event.ActorVendorUser, "vendor_user")
 	case "api_actor":
-		return external(a.KeyRef, event.ActorAPIKey)
+		return external(a.KeyRef, event.ActorAPIKey, "api_key")
 	case "federated_actor":
 		if a.Subject != nil && a.Provider.Type != "" {
-			return external(a.Provider.Type+":"+*a.Subject, event.ActorVendorUser)
+			return external(a.Provider.Type+":"+*a.Subject, event.ActorVendorUser, "vendor_user")
 		}
 	}
 	return event.Actor{}, ""
