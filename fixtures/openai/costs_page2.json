@@ -1,0 +1,15 @@
+{
+  "object": "page",
+  "data": [
+    {
+      "object": "bucket", "start_time": 1795219200, "end_time": 1795305600,
+      "results": [
+        {"object": "organization.costs.result", "amount": {"value": 0.01, "currency": "usd"}, "line_item": "web search tool calls",
+         "model": null, "token_type": null, "user_id": null, "api_key_id": "key_y9", "project_id": null,
+         "quantity": 1, "quantity_unit": "characters"}
+      ]
+    }
+  ],
+  "has_more": false,
+  "next_page": null
+}
