@@ -73,3 +73,25 @@ func TestValidID(t *testing.T) {
 		}
 	}
 }
+
+func TestHourlyID(t *testing.T) {
+	h := time.Date(2026, 11, 20, 9, 0, 0, 0, time.UTC)
+	a := HourlyID(SourceAnthropicAPI, "email:a@example.com", h, "claude_code", "claude-sonnet-5")
+	if a != HourlyID(SourceAnthropicAPI, "email:a@example.com", h.In(time.FixedZone("x", 3*3600)), "claude_code", "claude-sonnet-5") {
+		t.Error("the same hour in another zone gives another id")
+	}
+	for _, other := range []string{
+		HourlyID(SourceAnthropicAPI, "email:a@example.com", h.Add(time.Hour), "claude_code", "claude-sonnet-5"),
+		HourlyID(SourceAnthropicAPI, "email:b@example.com", h, "claude_code", "claude-sonnet-5"),
+		HourlyID(SourceAnthropicAPI, "email:a@example.com", h, "messages_api", "claude-sonnet-5"),
+		HourlyID(SourceAnthropicAPI, "email:a@example.com", h, "claude_code", "claude-opus-5"),
+		AggregateID(SourceAnthropicAPI, "email:a@example.com", h, "claude-sonnet-5"),
+	} {
+		if other == a {
+			t.Error("different rows share an id")
+		}
+	}
+	if err := validID(a); err != nil {
+		t.Error(err)
+	}
+}

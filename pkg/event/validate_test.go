@@ -68,7 +68,7 @@ func TestValidateRejects(t *testing.T) {
 		{"origin mismatch", func(e *UsageEvent) { e.Origin = OriginAPI }, "origin"},
 		{"tool mismatch", func(e *UsageEvent) { e.Tool = ToolCodex }, "tool"},
 		{"tool other on local", func(e *UsageEvent) { e.Tool = ToolOther }, "tool"},
-		{"unknown granularity", func(e *UsageEvent) { e.Granularity = "hourly" }, "granularity"},
+		{"unknown granularity", func(e *UsageEvent) { e.Granularity = "weekly" }, "granularity"},
 		{"unknown provider", func(e *UsageEvent) { e.Provider = "acme" }, "provider"},
 		{"empty billing mode", func(e *UsageEvent) { e.BillingMode = "" }, "billing_mode"},
 		{"plan without a subscription", func(e *UsageEvent) { e.BillingMode = BillingAPI; e.Plan = "claude_pro" }, "plan"},
