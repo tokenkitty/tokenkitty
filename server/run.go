@@ -15,6 +15,7 @@ import (
 	"github.com/tokenkitty/tokenkitty/server/internal/api"
 	"github.com/tokenkitty/tokenkitty/server/internal/auth"
 	"github.com/tokenkitty/tokenkitty/server/internal/config"
+	"github.com/tokenkitty/tokenkitty/server/internal/importers"
 	"github.com/tokenkitty/tokenkitty/server/internal/store"
 	"github.com/tokenkitty/tokenkitty/server/webui"
 )
@@ -96,6 +97,14 @@ func serve(ctx context.Context, getenv func(string) string, logOut io.Writer) er
 	}
 
 	st := store.New(db, org.ID, pricing.Default())
+	var box *auth.Box
+	if cfg.SecretKey != "" {
+		if box, err = auth.NewBox(cfg.SecretKey); err != nil {
+			return err
+		}
+	}
+	imports := &importers.Service{Store: st, Box: box, Importers: importers.All(), Logger: logger}
+	go imports.Schedule(ctx, importers.DefaultEvery)
 	if err := st.SyncPlanPrices(ctx); err != nil {
 		return err
 	}
@@ -105,15 +114,16 @@ func serve(ctx context.Context, getenv func(string) string, logOut io.Writer) er
 	srv := &http.Server{
 		Addr: cfg.ListenAddr,
 		Handler: api.NewHandler(api.Options{
-			Logger:   logger,
-			Ready:    func(ctx context.Context) error { return store.Ready(ctx, db) },
-			Web:      webui.FS(),
-			Devices:  st,
-			Ingest:   st,
-			Users:    st,
-			Reports:  st,
-			Identity: st,
-			Org:      st,
+			Logger:       logger,
+			Ready:        func(ctx context.Context) error { return store.Ready(ctx, db) },
+			Web:          webui.FS(),
+			Devices:      st,
+			Ingest:       st,
+			Users:        st,
+			Reports:      st,
+			Identity:     st,
+			Org:          st,
+			Integrations: imports,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,
