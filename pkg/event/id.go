@@ -39,6 +39,12 @@ func AggregateID(source Source, actorKey string, day time.Time, model string) st
 	return newID(idScheme, string(OriginAPI), string(source), actorKey, day.Format(time.DateOnly), model)
 }
 
+// HourlyID returns the event_id for a vendor's hourly total for one actor,
+// product and model. hour is the bucket's start, in UTC.
+func HourlyID(source Source, actorKey string, hour time.Time, product, model string) string {
+	return newID(idScheme, string(OriginAPI), string(source), "hourly", actorKey, hour.UTC().Format(time.RFC3339), product, model)
+}
+
 // TurnID returns the event_id for an API event that has its own vendor event ID.
 func TurnID(source Source, vendorEventID string) string {
 	return newID(idScheme, string(OriginAPI), string(source), vendorEventID)

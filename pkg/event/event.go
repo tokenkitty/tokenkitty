@@ -50,6 +50,9 @@ const (
 	GranularityTurn    Granularity = "turn"
 	GranularitySession Granularity = "session"
 	GranularityDaily   Granularity = "daily"
+	// GranularityHourly is a vendor's hourly total. Hours land on the right
+	// day in any reporting time zone, unlike a vendor's UTC day (D50).
+	GranularityHourly Granularity = "hourly"
 )
 
 // Provider is the company serving the model.
@@ -95,7 +98,7 @@ var sourceInfo = map[Source]struct {
 }
 
 var (
-	granularities = map[Granularity]bool{GranularityTurn: true, GranularitySession: true, GranularityDaily: true}
+	granularities = map[Granularity]bool{GranularityTurn: true, GranularitySession: true, GranularityDaily: true, GranularityHourly: true}
 	providers     = map[Provider]bool{ProviderAnthropic: true, ProviderOpenAI: true, ProviderGoogle: true, ProviderCursor: true, ProviderGitHub: true, ProviderOther: true}
 	billingModes  = map[BillingMode]bool{BillingAPI: true, BillingSubscription: true, BillingSeat: true, BillingUnknown: true}
 )
