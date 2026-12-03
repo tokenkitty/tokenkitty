@@ -1,0 +1,8 @@
+{
+  "total_seats": 3,
+  "seats": [
+    {"assignee": {"login": "ana-dev", "id": 1, "email": "Ana@Example.com", "type": "User", "node_id": "U1"}, "plan_type": "business", "created_at": "2026-01-10T00:00:00Z"},
+    {"assignee": {"login": "bob-dev", "id": 2, "email": null, "type": "User", "node_id": "U2"}, "plan_type": "business", "created_at": "2026-01-10T00:00:00Z"},
+    {"assignee": null, "plan_type": "business", "created_at": "2026-01-10T00:00:00Z"}
+  ]
+}

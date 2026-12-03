@@ -1,0 +1,12 @@
+{
+  "timePeriod": {"year": 2026, "month": 11, "day": 20},
+  "organization": "acme",
+  "usageItems": [
+    {"product": "copilot", "sku": "copilot_ai_credit", "model": "Claude-Sonnet-5", "unitType": "credits", "pricePerUnit": 0.01,
+     "grossQuantity": 400, "grossAmount": 4.0, "discountQuantity": 50, "discountAmount": 0.5, "netQuantity": 350, "netAmount": 3.5,
+     "tokenInput": 1000, "tokenOutput": 200, "tokenCacheRead": 4000, "tokenCacheWrite": 0},
+    {"product": "copilot", "sku": "copilot_ai_credit", "model": "gpt-5.4", "unitType": "credits", "pricePerUnit": 0.01,
+     "grossQuantity": 125, "grossAmount": 1.25, "discountQuantity": 0, "discountAmount": 0, "netQuantity": 125, "netAmount": 1.25,
+     "tokenInput": 500, "tokenOutput": 50, "tokenCacheRead": 0, "tokenCacheWrite": 0}
+  ]
+}
