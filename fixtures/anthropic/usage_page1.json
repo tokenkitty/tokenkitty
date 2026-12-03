@@ -1,0 +1,42 @@
+{
+  "data": [
+    {
+      "starting_at": "2026-11-20T09:00:00Z",
+      "ending_at": "2026-11-20T10:00:00Z",
+      "group": {
+        "product": "claude_code", "model": "claude-sonnet-5", "context_window": null, "inference_geo": null, "speed": null,
+        "workspace_id": null, "service_tier": null, "api_key_id": null, "actor_type": null,
+        "actor": {"type": "user_actor", "user_id": "user_01AnaAnaAnaAna", "email_address": "Ana@Example.com", "name": "Ana Example", "deleted": false}
+      },
+      "usage": {
+        "uncached_input_tokens": 12000,
+        "cache_creation": {"ephemeral_1h_input_tokens": 1000, "ephemeral_5m_input_tokens": 4000},
+        "cache_read_input_tokens": 90000,
+        "output_tokens": 3000,
+        "total_tokens": 110000,
+        "server_tool_use": {"web_search_requests": 0},
+        "requests": 40
+      }
+    },
+    {
+      "starting_at": "2026-11-20T09:00:00Z",
+      "ending_at": "2026-11-20T10:00:00Z",
+      "group": {
+        "product": "messages_api", "model": "claude-haiku-5-5",
+        "actor": {"type": "api_actor", "api_key_id": "apikey_01CiCiCiCiCi"}
+      },
+      "usage": {
+        "uncached_input_tokens": 500,
+        "cache_creation": {"ephemeral_1h_input_tokens": 0, "ephemeral_5m_input_tokens": 0},
+        "cache_read_input_tokens": 0,
+        "output_tokens": 100,
+        "total_tokens": 600,
+        "server_tool_use": {"web_search_requests": 0},
+        "requests": 3
+      }
+    }
+  ],
+  "has_more": true,
+  "next_page": "page_two",
+  "data_refreshed_at": "2026-11-21T04:00:00Z"
+}

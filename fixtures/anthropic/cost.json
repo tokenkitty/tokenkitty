@@ -1,0 +1,29 @@
+{
+  "data": [
+    {
+      "starting_at": "2026-11-20T09:00:00Z", "ending_at": "2026-11-20T10:00:00Z",
+      "group": {"product": "claude_code", "model": "claude-sonnet-5",
+        "actor": {"type": "user_actor", "user_id": "user_01AnaAnaAnaAna", "email_address": "Ana@Example.com", "name": "Ana Example", "deleted": false}},
+      "cost": {"currency": "USD", "amount": "41280.000000", "list_amount": "51600.000000", "requests": 40}
+    },
+    {
+      "starting_at": "2026-11-20T09:00:00Z", "ending_at": "2026-11-20T10:00:00Z",
+      "group": {"product": "messages_api", "model": "claude-haiku-5-5", "actor": {"type": "api_actor", "api_key_id": "apikey_01CiCiCiCiCi"}},
+      "cost": {"currency": "USD", "amount": "12.345678", "list_amount": "12.345678", "requests": 3}
+    },
+    {
+      "starting_at": "2026-11-20T10:00:00Z", "ending_at": "2026-11-20T11:00:00Z",
+      "group": {"product": "claude_code", "model": "claude-opus-5-5",
+        "actor": {"type": "user_actor", "user_id": "user_01GoneGoneGone", "email_address": null, "name": "Deleted User", "deleted": true}},
+      "cost": {"currency": "USD", "amount": "250.000000", "list_amount": "250.000000", "requests": 5}
+    },
+    {
+      "starting_at": "2026-11-20T10:00:00Z", "ending_at": "2026-11-20T11:00:00Z",
+      "group": {"product": null, "model": null, "actor": {"type": "service_account_actor", "service_account_id": "svac_01BotBotBot"}},
+      "cost": {"currency": "USD", "amount": "5.000000", "list_amount": "5.000000", "requests": 2}
+    }
+  ],
+  "has_more": false,
+  "next_page": null,
+  "data_refreshed_at": "2026-11-21T04:00:00Z"
+}
