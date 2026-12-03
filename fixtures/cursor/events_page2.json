@@ -1,0 +1,27 @@
+{
+  "totalUsageEventsCount": 6,
+  "pagination": {"numPages": 2, "currentPage": 2, "pageSize": 1000, "hasNextPage": false, "hasPreviousPage": true},
+  "usageEvents": [
+    {
+      "timestamp": "1763629000000", "userEmail": "", "serviceAccountId": "sa_abc123", "serviceAccountName": "Nightly CI Agent",
+      "conversationId": "3b9d7c2e-1f4a-4b8c-a6d5-e9f0a2b4c6d8", "model": "composer-2", "kind": "Usage-based", "maxMode": false,
+      "requestsCosts": 1, "isTokenBasedCall": true, "isChargeable": true, "isHeadless": true,
+      "tokenUsage": {"inputTokens": 1000, "outputTokens": 200, "cacheWriteTokens": 0, "cacheReadTokens": 500, "totalCents": 3},
+      "chargedCents": 3, "product": "cursor"
+    },
+    {
+      "timestamp": "1763628000000", "userEmail": "reviewer@company.com", "prAuthor": "octocat", "repo": "github.com/your-org/your-repo", "prNumber": 42,
+      "model": "gpt-5.4", "kind": "Usage-based", "maxMode": false, "requestsCosts": 1, "isTokenBasedCall": true, "isChargeable": true,
+      "isHeadless": true,
+      "tokenUsage": {"inputTokens": 3000, "outputTokens": 400, "cacheWriteTokens": 0, "cacheReadTokens": 0, "totalCents": 2.123456789},
+      "chargedCents": 2.123456789, "product": "cursor"
+    },
+    {
+      "timestamp": "1763627000000", "userEmail": "developer@company.com", "model": "grok-build-1", "kind": "Credit",
+      "maxMode": false, "requestsCosts": 1, "isTokenBasedCall": true, "isChargeable": false, "isHeadless": false,
+      "tokenUsage": {"inputTokens": 50, "outputTokens": 5, "cacheWriteTokens": 0, "cacheReadTokens": 0, "totalCents": 0.2},
+      "chargedCents": 0, "product": "grok-bot"
+    }
+  ],
+  "period": {"startDate": 1763596800000, "endDate": 1763683199999}
+}
