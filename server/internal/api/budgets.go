@@ -155,6 +155,8 @@ func budgetFailed(o Options, w http.ResponseWriter, err error) {
 		writeError(w, http.StatusNotFound, "not_found", "no such budget")
 	case errors.Is(err, store.ErrNoScope):
 		writeFieldError(w, "scope_id", "no such team or person")
+	case errors.Is(err, store.ErrNoChannel):
+		writeFieldError(w, "channels", "no such notification channel")
 	default:
 		o.Logger.Error("budget request failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal", "the budget request failed")
