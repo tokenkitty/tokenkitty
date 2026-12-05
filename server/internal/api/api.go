@@ -35,6 +35,8 @@ type Options struct {
 	Integrations IntegrationService
 	// Budgets serves budgets and their spend. Mounted only together with Users.
 	Budgets BudgetStore
+	// Channels manages where alerts go (admins only). Mounted only together with Users.
+	Channels ChannelService
 }
 
 // NewHandler returns the server's root HTTP handler.
@@ -82,6 +84,9 @@ func NewHandler(o Options) http.Handler {
 		}
 		if o.Budgets != nil {
 			mountBudgets(mux, o)
+		}
+		if o.Channels != nil {
+			mountChannels(mux, o)
 		}
 	}
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {

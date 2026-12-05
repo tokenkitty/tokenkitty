@@ -20,6 +20,7 @@ import (
 	"github.com/tokenkitty/tokenkitty/server/internal/importers/copilot"
 	"github.com/tokenkitty/tokenkitty/server/internal/importers/cursor"
 	"github.com/tokenkitty/tokenkitty/server/internal/importers/openai"
+	"github.com/tokenkitty/tokenkitty/server/internal/notify"
 	"github.com/tokenkitty/tokenkitty/server/internal/store"
 	"github.com/tokenkitty/tokenkitty/server/webui"
 )
@@ -114,6 +115,7 @@ func serve(ctx context.Context, getenv func(string) string, logOut io.Writer) er
 		&openai.Importer{Version: buildinfo.Version},
 	}}
 	go imports.Schedule(ctx, importers.DefaultEvery)
+	channels := &notify.Service{Store: st, Box: box, SMTP: notify.SMTP{Addr: cfg.SMTPAddr, User: cfg.SMTPUser, Password: cfg.SMTPPassword, From: cfg.SMTPFrom}}
 	if err := st.SyncPlanPrices(ctx); err != nil {
 		return err
 	}
@@ -134,6 +136,7 @@ func serve(ctx context.Context, getenv func(string) string, logOut io.Writer) er
 			Org:          st,
 			Integrations: imports,
 			Budgets:      st,
+			Channels:     channels,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,
