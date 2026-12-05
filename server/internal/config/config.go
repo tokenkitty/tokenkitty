@@ -5,6 +5,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
+	"net/mail"
 	"strings"
 	"time"
 	_ "time/tzdata" // IANA zone names work in minimal container images too
@@ -33,6 +35,10 @@ type Config struct {
 	// SecretKey encrypts integration credentials at rest (TOKENKITTY_SECRET_KEY,
 	// at least 32 characters). Without it, integrations cannot be configured.
 	SecretKey string
+	// SMTP sends alert email (TOKENKITTY_SMTP_ADDR as host:port, STARTTLS when
+	// offered; TOKENKITTY_SMTP_USER, TOKENKITTY_SMTP_PASSWORD, TOKENKITTY_SMTP_FROM).
+	// Without SMTPAddr, email channels are unavailable.
+	SMTPAddr, SMTPUser, SMTPPassword, SMTPFrom string
 }
 
 // Load reads the configuration through getenv (os.Getenv in production).
@@ -53,6 +59,10 @@ func Load(getenv func(string) string) (Config, error) {
 		// not trimmed: spaces may be part of a password
 		AdminPassword: getenv("TOKENKITTY_ADMIN_PASSWORD"),
 		SecretKey:     strings.TrimSpace(getenv("TOKENKITTY_SECRET_KEY")),
+		SMTPAddr:      get("TOKENKITTY_SMTP_ADDR", ""),
+		SMTPUser:      get("TOKENKITTY_SMTP_USER", ""),
+		SMTPPassword:  getenv("TOKENKITTY_SMTP_PASSWORD"),
+		SMTPFrom:      get("TOKENKITTY_SMTP_FROM", ""),
 	}
 
 	var errs []error
@@ -80,6 +90,14 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	if c.SecretKey != "" && len(c.SecretKey) < auth.MinSecretKeyLen {
 		errs = append(errs, fmt.Errorf("TOKENKITTY_SECRET_KEY must be at least %d characters (for example: openssl rand -hex 32)", auth.MinSecretKeyLen))
+	}
+	if c.SMTPAddr != "" {
+		if _, port, err := net.SplitHostPort(c.SMTPAddr); err != nil || port == "" {
+			errs = append(errs, errors.New("TOKENKITTY_SMTP_ADDR must be host:port, for example smtp.example.com:587"))
+		}
+		if _, err := mail.ParseAddress(c.SMTPFrom); err != nil {
+			errs = append(errs, errors.New("TOKENKITTY_SMTP_FROM must be an email address when TOKENKITTY_SMTP_ADDR is set"))
+		}
 	}
 	return c, errors.Join(errs...)
 }
