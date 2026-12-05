@@ -133,6 +133,7 @@ func serve(ctx context.Context, getenv func(string) string, logOut io.Writer) er
 			Identity:     st,
 			Org:          st,
 			Integrations: imports,
+			Budgets:      st,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,

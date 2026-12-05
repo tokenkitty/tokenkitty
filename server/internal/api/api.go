@@ -33,6 +33,8 @@ type Options struct {
 	Org OrgStore
 	// Integrations configures and runs vendor API importers (admins only). Mounted only together with Users.
 	Integrations IntegrationService
+	// Budgets serves budgets and their spend. Mounted only together with Users.
+	Budgets BudgetStore
 }
 
 // NewHandler returns the server's root HTTP handler.
@@ -77,6 +79,9 @@ func NewHandler(o Options) http.Handler {
 		}
 		if o.Integrations != nil {
 			mountIntegrations(mux, o)
+		}
+		if o.Budgets != nil {
+			mountBudgets(mux, o)
 		}
 	}
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {
