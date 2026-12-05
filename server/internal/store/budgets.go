@@ -125,6 +125,9 @@ func (s *Store) CreateBudget(ctx context.Context, by string, in BudgetInput) (Bu
 		if err := s.checkScope(ctx, tx, *in.Scope, scopeID); err != nil {
 			return err
 		}
+		if err := s.checkChannels(ctx, tx, in.Channels); err != nil {
+			return err
+		}
 		thresholds := in.Thresholds
 		if thresholds == nil {
 			thresholds = DefaultThresholds
@@ -181,6 +184,11 @@ func (s *Store) UpdateBudget(ctx context.Context, by, budgetID string, in Budget
 		}
 		if err := s.checkScope(ctx, tx, next.Scope, next.ScopeID); err != nil {
 			return err
+		}
+		if in.Channels != nil {
+			if err := s.checkChannels(ctx, tx, in.Channels); err != nil {
+				return err
+			}
 		}
 		channels, _ := json.Marshal(nonNil(next.Channels))
 		if _, err := tx.Exec(ctx, `UPDATE budgets SET scope = $3, scope_id = $4, period = $5, amount_usd = $6::numeric, thresholds = $7, channels = $8

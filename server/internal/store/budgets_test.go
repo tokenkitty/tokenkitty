@@ -60,9 +60,16 @@ func TestBudgets(t *testing.T) {
 	if err != nil || !slices.Equal(orgBudget.Thresholds, DefaultThresholds) || orgBudget.AmountUSD != "1000.00" || len(orgBudget.Channels) != 0 {
 		t.Fatalf("org budget %+v %v", orgBudget, err)
 	}
+	ch, err := s.CreateChannel(ctx, "", "email", "Leads", []byte("sealed"), "lead@example.com")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.CreateBudget(ctx, "", BudgetInput{Scope: str(ScopeOrg), Period: str(PeriodDay), AmountUSD: str("1"), Channels: []string{id.New()}}); !errors.Is(err, ErrNoChannel) {
+		t.Errorf("unknown channel: %v", err)
+	}
 	anaBudget, err := s.CreateBudget(ctx, "", BudgetInput{Scope: str(ScopePerson), ScopeID: &ana.ID, Period: str(PeriodDay), AmountUSD: str("10"),
-		Thresholds: []int{80, 100}, Channels: []string{"ch1"}})
-	if err != nil || anaBudget.ScopeLabel != "Ana" || !slices.Equal(anaBudget.Channels, []string{"ch1"}) {
+		Thresholds: []int{80, 100}, Channels: []string{ch.ID}})
+	if err != nil || anaBudget.ScopeLabel != "Ana" || !slices.Equal(anaBudget.Channels, []string{ch.ID}) {
 		t.Fatalf("person budget %+v %v", anaBudget, err)
 	}
 	if _, err := s.CreateBudget(ctx, "", BudgetInput{Scope: str(ScopePerson), ScopeID: str(id.New()), Period: str(PeriodDay), AmountUSD: str("1")}); !errors.Is(err, ErrNoScope) {
@@ -79,6 +86,13 @@ func TestBudgets(t *testing.T) {
 	}
 	if _, err := s.UpdateBudget(ctx, "", id.New(), BudgetInput{}); !errors.Is(err, ErrNotFound) {
 		t.Errorf("update missing: %v", err)
+	}
+	// deleting a channel takes it off every budget
+	if err := s.DeleteChannel(ctx, "", ch.ID); err != nil {
+		t.Fatal(err)
+	}
+	if b, _ := s.GetBudget(ctx, anaBudget.ID); len(b.Channels) != 0 {
+		t.Errorf("channels after delete %v", b.Channels)
 	}
 	if err := s.DeleteBudget(ctx, "", anaBudget.ID); err != nil {
 		t.Fatal(err)
