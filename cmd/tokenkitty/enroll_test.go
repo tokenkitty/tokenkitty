@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"regexp"
@@ -126,5 +127,46 @@ func TestHostnameHash(t *testing.T) {
 	}
 	if got := hostnameHash(func() (string, error) { return "", nil }); got != "" {
 		t.Errorf("empty hostname hashed to %q", got)
+	}
+}
+
+// TestEnrollStartsService: enrolling also starts the background service, so a
+// new machine needs only the installer and this one command (M5.1).
+func TestEnrollStartsService(t *testing.T) {
+	fake := &fakeServer{}
+	srv := httptest.NewServer(fake)
+	defer srv.Close()
+	ctx := context.Background()
+	args := []string{"enroll", "--server", srv.URL, "--code", "ENR-GOOD", "--email", "dev@example.com"}
+
+	cases := []struct {
+		name     string
+		extra    []string
+		err      error
+		calls    int
+		out, log string
+	}{
+		{"starts the service", nil, nil, 1, "Usage is now sent every few minutes", ""},
+		{"--no-service", []string{"--no-service"}, nil, 0, "tokenkitty install-service", ""},
+		{"service fails, enrollment stands", nil, errors.New("task scheduler refused"), 1, "Enrolled this machine", "warning: enrolled, but the background service could not be set up: task scheduler refused"},
+	}
+	for _, tc := range cases {
+		var out, errOut bytes.Buffer
+		d := testDeps(&out, &errOut)
+		d.configDir = t.TempDir()
+		calls := 0
+		d.installService = func(deps) (string, error) {
+			calls++
+			return "Installed the scheduled task.", tc.err
+		}
+		if code := run(ctx, append(args, tc.extra...), d); code != 0 {
+			t.Errorf("%s: exit %d %s", tc.name, code, errOut.String())
+		}
+		if calls != tc.calls || !strings.Contains(out.String(), tc.out) || !strings.Contains(errOut.String(), tc.log) {
+			t.Errorf("%s: calls %d, out %q, err %q", tc.name, calls, out.String(), errOut.String())
+		}
+		if _, err := config.Load(config.Path(d.configDir)); err != nil {
+			t.Errorf("%s: not enrolled: %v", tc.name, err)
+		}
 	}
 }

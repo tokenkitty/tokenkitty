@@ -25,8 +25,9 @@ const usage = `tokenkitty reads the usage that AI coding agents record on this m
 
 Usage:
   tokenkitty local [--since 7d] [--pricing file]   print a usage and cost report, offline
-  tokenkitty enroll --server URL --code CODE --email EMAIL
-                                                    connect this machine to a Tokenkitty server
+  tokenkitty enroll --server URL --code CODE --email EMAIL [--no-service]
+                                                    connect this machine to a Tokenkitty server and
+                                                    start sending usage in the background
   tokenkitty scan [--since 30d] [--dry-run] [--rescan]
                                                     read new usage and send it once
   tokenkitty daemon [--interval 10m]                scan and send on a timer
@@ -43,8 +44,11 @@ type deps struct {
 	loc       *time.Location
 	configDir string                 // os.UserConfigDir()
 	hostname  func() (string, error) // os.Hostname
-	stdout    io.Writer
-	stderr    io.Writer
+	// installService sets up the background service and says what it did. nil
+	// (tests) skips it, so tests never touch the machine's login items.
+	installService func(d deps) (string, error)
+	stdout         io.Writer
+	stderr         io.Writer
 }
 
 func main() {
@@ -59,13 +63,14 @@ func main() {
 		os.Exit(1)
 	}
 	d := deps{
-		env:       sources.Env{Home: home, Getenv: os.Getenv},
-		now:       time.Now,
-		loc:       time.Local,
-		configDir: configDir,
-		hostname:  os.Hostname,
-		stdout:    os.Stdout,
-		stderr:    os.Stderr,
+		env:            sources.Env{Home: home, Getenv: os.Getenv},
+		now:            time.Now,
+		loc:            time.Local,
+		configDir:      configDir,
+		hostname:       os.Hostname,
+		installService: installService,
+		stdout:         os.Stdout,
+		stderr:         os.Stderr,
 	}
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	code := run(ctx, os.Args[1:], d)
