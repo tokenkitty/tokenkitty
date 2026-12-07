@@ -32,6 +32,7 @@ type fakeAPI struct {
 	queries   []string
 	graphql   string // fixture for POST /graphql; "" answers with GraphQL errors
 	rateLimit int    // answer this many requests with 403 rate limited first
+	cut       int    // cut this many responses off halfway first
 }
 
 func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -41,7 +42,21 @@ func (f *fakeAPI) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	if limited {
 		f.rateLimit--
 	}
+	cut := !limited && f.cut > 0
+	if cut {
+		f.cut--
+	}
 	f.mu.Unlock()
+	if cut {
+		// promise a long body, send a little, and drop the connection
+		conn, buf, err := w.(http.Hijacker).Hijack()
+		if err == nil {
+			_, _ = buf.WriteString("HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: 5000\r\n\r\n[{\"number\": 1")
+			_ = buf.Flush()
+			_ = conn.Close()
+		}
+		return
+	}
 	if r.Header.Get("Authorization") != "Bearer "+testToken || r.Header.Get("X-GitHub-Api-Version") != apiVersion {
 		w.WriteHeader(http.StatusUnauthorized)
 		fmt.Fprint(w, `{"message":"Bad credentials"}`)
@@ -196,6 +211,17 @@ func TestSync(t *testing.T) {
 	_, changed, _ = imp.Sync(context.Background(), creds, from, from.Add(30*24*time.Hour))
 	if changed != 0 || len(f.queries) != 2 || strings.Contains(f.queries[1], "ana-s") {
 		t.Errorf("rerun: changed %d, queries %q", changed, f.queries)
+	}
+}
+
+func TestSyncRetriesCutResponses(t *testing.T) {
+	m := newMemStore()
+	imp, slept := newImporter(t, &fakeAPI{cut: 2}, m)
+	if _, _, err := imp.Sync(context.Background(), creds, from, from.Add(time.Hour)); err != nil {
+		t.Fatal(err)
+	}
+	if len(m.prs) != 4 || len(*slept) != 2 {
+		t.Errorf("prs %d, slept %v", len(m.prs), *slept)
 	}
 }
 

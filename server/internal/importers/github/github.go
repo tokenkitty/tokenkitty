@@ -413,7 +413,15 @@ func (i *Importer) do(ctx context.Context, c importers.Credentials, method, path
 		data, err := io.ReadAll(io.LimitReader(resp.Body, maxBody))
 		_ = resp.Body.Close()
 		if err != nil {
-			return fmt.Errorf("github: read response: %w", err)
+			// a connection cut mid-response is as temporary as one that failed to open
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			last = fmt.Errorf("github: read response: %w", err)
+			if attempt < maxAttempts {
+				sleep(backoff(attempt, ""))
+			}
+			continue
 		}
 		if resp.StatusCode == http.StatusOK {
 			if err := json.Unmarshal(data, out); err != nil {
