@@ -92,7 +92,7 @@ func (s *Store) UpdateChannel(ctx context.Context, by, channelID string, name *s
 	return out, err
 }
 
-// DeleteChannel removes a channel, and from every budget that used it.
+// DeleteChannel removes a channel, and from every budget and runaway rule that used it.
 func (s *Store) DeleteChannel(ctx context.Context, by, channelID string) error {
 	return pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
 		tag, err := tx.Exec(ctx, `DELETE FROM notification_channels WHERE org_id = $1 AND id::text = $2`, s.orgID, channelID)
@@ -103,6 +103,9 @@ func (s *Store) DeleteChannel(ctx context.Context, by, channelID string) error {
 			return ErrNotFound
 		}
 		if _, err := tx.Exec(ctx, `UPDATE budgets SET channels = channels - $2 WHERE org_id = $1 AND channels ? $2`, s.orgID, channelID); err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, `UPDATE runaway_rules SET channels = channels - $2 WHERE org_id = $1 AND channels ? $2`, s.orgID, channelID); err != nil {
 			return err
 		}
 		return audit(ctx, tx, by, "channel.delete", map[string]any{"channel_id": channelID})
