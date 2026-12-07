@@ -11,6 +11,7 @@ import Budgets from "./pages/Budgets";
 import Integrations from "./pages/Integrations";
 import Manage from "./pages/Manage";
 import Overview from "./pages/Overview";
+import SessionsPage from "./pages/SessionsPage";
 
 const tokens = { input: 1200, output: 300, cache_read: 50_000, cache_write: 100, reasoning: 20 };
 const range = { from: "2026-11-01", to: "2026-11-30", reporting_tz: "UTC", boundary_warning: false };
@@ -37,8 +38,28 @@ function seeded(): QueryClient {
     dimension,
     total: { cost_real_usd: "13.000000", cost_api_equivalent_usd: "2.000000" },
     rows: [
-      { key: "claude_code", label: "claude_code", cost_real_usd: "12.000000", cost_api_equivalent_usd: "2.000000", share: 0.9333, tokens, sessions: 1 },
-      { key: "", label: "", cost_real_usd: "1.000000", cost_api_equivalent_usd: "0.000000", share: 0.0667, tokens, sessions: 1 },
+      {
+        key: "claude_code",
+        label: "claude_code",
+        cost_real_usd: "12.000000",
+        cost_api_equivalent_usd: "2.000000",
+        share: 0.9333,
+        tokens,
+        sessions: 1,
+        cost_estimated_usd: "9.000000",
+        cost_plan_fees_usd: "0.000000",
+      },
+      {
+        key: "",
+        label: "",
+        cost_real_usd: "1.000000",
+        cost_api_equivalent_usd: "0.000000",
+        share: 0.0667,
+        tokens,
+        sessions: 1,
+        cost_estimated_usd: "0.000000",
+        cost_plan_fees_usd: "0.000000",
+      },
     ],
   });
   client.setQueryData(reportKey("summary", filters), summary);
@@ -139,6 +160,56 @@ describe("Repos", () => {
       </QueryClientProvider>,
     );
     expect(html).toContain("Connect GitHub under Manage, Integrations");
+  });
+});
+
+describe("Sessions", () => {
+  it("ranks sessions by their cost before reconciliation, with no total", () => {
+    const client = seeded();
+    client.setQueryData(reportKey("sessions", filters, { limit: "100" }), {
+      ...range,
+      sessions: [
+        {
+          source: "claude_code_local",
+          session_id: "s1",
+          tool: "claude_code",
+          repo: "github.com/acme/api",
+          person_key: "p1",
+          person: "Ana",
+          models: ["claude-sonnet-5-5"],
+          started_at: "2026-11-02T10:00:00Z",
+          last_seen_at: "2026-11-02T11:30:00Z",
+          duration_seconds: 5400,
+          events: 12,
+          tokens: 4_200_000,
+          cost_before_reconciliation_usd: "31.400000",
+        },
+      ],
+    });
+    const html = renderToString(
+      <QueryClientProvider client={client}>
+        <SessionsPage filters={filters} onSelect={() => {}} />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain("Claude Code");
+    expect(html).toContain("Ana");
+    expect(html).toContain("1 h 30 min");
+    expect(html).toContain("4.2M");
+    expect(html).toContain("$31.40");
+    expect(html).toContain("Session cost (before reconciliation with vendor billing)");
+    expect(html).toContain("They are never added up");
+    expect(html.toLowerCase()).not.toContain("total:");
+  });
+
+  it("shows the cost basis of each breakdown row", () => {
+    const html = renderToString(
+      <QueryClientProvider client={seeded()}>
+        <BreakdownPage dimension="repo" name="Repo" filterKey="repo" filters={filters} onSelect={() => {}} />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain(">Basis<");
+    expect(html).toContain(">Estimated<"); // 9 of 12 estimated
+    expect(html).toContain(">Billed<");
   });
 });
 
@@ -411,7 +482,11 @@ describe("Budgets and alerts", () => {
     const c = seeded();
     const viewer: Me = { user: { id: "u2", email: "v@example.com", role: "viewer", person_id: null }, org: { name: "Acme", reporting_tz: "UTC" } };
     c.setQueryData(["me"], viewer);
-    expect(renderToString(<App client={c} />)).toContain("Budgets");
+    const viewerHtml = renderToString(<App client={c} />);
+    expect(viewerHtml).toContain("Budgets");
+    expect(viewerHtml).toContain(">Sessions<");
+    expect(viewerHtml).toContain(">Models<");
+    expect(viewerHtml).toContain(">Teams<");
     const self = seeded();
     self.setQueryData(["me"], { ...viewer, user: { ...viewer.user, role: "self" } });
     expect(renderToString(<App client={self} />)).not.toContain("Budgets");

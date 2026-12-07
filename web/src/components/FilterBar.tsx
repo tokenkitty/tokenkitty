@@ -27,10 +27,12 @@ interface Props {
   filters: Filters;
   tz: string;
   onChange: (f: Filters) => void;
+  /** Leave out the billing filter, for reports it does not apply to (sessions). */
+  noBilling?: boolean;
 }
 
 /** One row of filters above every report: date range, tool, team, billing, and chips for click-through filters. */
-export default function FilterBar({ filters, tz, onChange }: Props) {
+export default function FilterBar({ filters, tz, onChange, noBilling = false }: Props) {
   const preset = activePreset(filters, tz);
   const [custom, setCustom] = useState(preset === "custom");
   const range = effectiveRange(filters, tz);
@@ -126,14 +128,16 @@ export default function FilterBar({ filters, tz, onChange }: Props) {
         </Select>
       )}
 
-      <Select aria-label="Billing" value={filters.lists.billing_mode[0] ?? ""} onChange={(e) => single("billing_mode", e.target.value)}>
-        <option value="">All billing</option>
-        {billingModes.map((b) => (
-          <option key={b.id} value={b.id}>
-            {b.label}
-          </option>
-        ))}
-      </Select>
+      {!noBilling && (
+        <Select aria-label="Billing" value={filters.lists.billing_mode[0] ?? ""} onChange={(e) => single("billing_mode", e.target.value)}>
+          <option value="">All billing</option>
+          {billingModes.map((b) => (
+            <option key={b.id} value={b.id}>
+              {b.label}
+            </option>
+          ))}
+        </Select>
+      )}
 
       {chips.map((c) => (
         <span
