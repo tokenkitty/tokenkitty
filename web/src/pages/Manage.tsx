@@ -11,7 +11,9 @@ import {
   suggestName,
   type Team,
   timeZones,
+  auditAction,
   useActors,
+  useAudit,
   useCreatePerson,
   useCreateTeam,
   useDeletePerson,
@@ -24,10 +26,10 @@ import {
   useUpdatePerson,
   useUpdateTeam,
 } from "../lib/admin";
-import { formatDate, formatDay } from "../lib/format";
+import { formatAgo, formatDate, formatDay, formatTime } from "../lib/format";
 import IntegrationsTab from "./Integrations";
 
-export type ManageTab = "people" | "teams" | "unassigned" | "integrations" | "organization";
+export type ManageTab = "people" | "teams" | "unassigned" | "integrations" | "organization" | "audit";
 
 const tabs: { id: ManageTab; label: string }[] = [
   { id: "people", label: "People" },
@@ -35,6 +37,7 @@ const tabs: { id: ManageTab; label: string }[] = [
   { id: "unassigned", label: "Unassigned" },
   { id: "integrations", label: "Integrations" },
   { id: "organization", label: "Organization" },
+  { id: "audit", label: "Audit log" },
 ];
 
 /** People, teams, unassigned actors, integrations and organization settings (admins only). */
@@ -49,6 +52,7 @@ export default function Manage({ tab, onTab }: { tab: ManageTab; onTab: (t: Mana
         {tab === "unassigned" && <UnassignedTab />}
         {tab === "integrations" && <IntegrationsTab />}
         {tab === "organization" && <OrganizationTab />}
+        {tab === "audit" && <AuditTab />}
       </div>
     </div>
   );
@@ -591,6 +595,78 @@ function OrganizationTab() {
         <div className="mt-4">
           <Notice tone="info">{`Days before ${formatDate(org.data.rollup_rebuilt_from)} keep the boundaries of an earlier time zone; reports that include them say so.`}</Notice>
         </div>
+      )}
+    </Card>
+  );
+}
+
+/** Details as short "key: value" text, without nested objects. */
+function auditDetails(details: Record<string, unknown>): string {
+  return Object.entries(details)
+    .filter(([, v]) => v !== null && v !== undefined && typeof v !== "object")
+    .map(([k, v]) => `${k.replaceAll("_", " ")}: ${String(v)}`)
+    .join(" · ");
+}
+
+function AuditTab() {
+  const audit = useAudit();
+  const entries = audit.data?.pages.flatMap((p) => p.entries) ?? [];
+  return (
+    <Card
+      flush
+      title="Audit log"
+      description="Every change to people, teams, budgets, alerts, integrations and settings, plus sign-ins, accounts and devices. Newest first."
+    >
+      {audit.isPending ? (
+        <div className="px-5 pb-4">
+          <Loading rows={6} />
+        </div>
+      ) : audit.isError ? (
+        <div className="px-5 pb-4">
+          <ErrorText error={audit.error} />
+        </div>
+      ) : entries.length === 0 ? (
+        <Empty title="Nothing yet">Changes and sign-ins appear here as they happen.</Empty>
+      ) : (
+        <>
+          <div className={table.wrap}>
+            <table className={`${table.table} min-w-[720px]`}>
+              <thead>
+                <tr className={table.headRow}>
+                  <th className={table.th}>When</th>
+                  <th className={table.th}>Who</th>
+                  <th className={table.th}>What</th>
+                  <th className={table.th}>Details</th>
+                </tr>
+              </thead>
+              <tbody>
+                {entries.map((e) => (
+                  <tr key={e.id} className={table.row}>
+                    <td className={`${table.td} whitespace-nowrap text-(--ink-2)`} title={formatTime(e.at)}>
+                      {formatAgo(e.at)}
+                    </td>
+                    <td className={`${table.td} max-w-56 truncate`} title={e.user ?? undefined}>
+                      {e.user ?? <span className="text-(--muted)">{e.user_deleted ? "Deleted account" : "Server"}</span>}
+                    </td>
+                    <td className={`${table.td} whitespace-nowrap`}>
+                      {e.action === "auth.login_failed" ? <Pill tone="warn">{auditAction(e.action)}</Pill> : auditAction(e.action)}
+                    </td>
+                    <td className={`${table.td} max-w-96 truncate text-xs text-(--muted)`} title={auditDetails(e.details)}>
+                      {auditDetails(e.details) || "–"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          {audit.hasNextPage && (
+            <div className="border-t border-(--border) px-5 py-3">
+              <Button onClick={() => void audit.fetchNextPage()} disabled={audit.isFetchingNextPage}>
+                {audit.isFetchingNextPage ? "Loading…" : "Load older"}
+              </Button>
+            </div>
+          )}
+        </>
       )}
     </Card>
   );
