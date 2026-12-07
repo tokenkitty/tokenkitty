@@ -98,6 +98,50 @@ describe("BreakdownPage", () => {
   });
 });
 
+describe("Repos", () => {
+  it("adds merged PRs and the cost per merged PR", () => {
+    const client = seeded();
+    client.setQueryData(reportKey("efficiency", filters), {
+      ...range,
+      min_merged_prs: 3,
+      merged_prs: 7,
+      repos: [
+        {
+          repo: "claude_code",
+          merged_prs: 6,
+          cost_real_usd: "12.000000",
+          cost_api_equivalent_usd: "2.000000",
+          cost_real_per_pr_usd: "2.000000",
+          cost_api_equivalent_per_pr_usd: "0.333333",
+        },
+        { repo: "", merged_prs: 1, cost_real_usd: "1.000000", cost_api_equivalent_usd: "0.000000", cost_real_per_pr_usd: null, cost_api_equivalent_per_pr_usd: null },
+      ],
+    });
+    const html = renderToString(
+      <QueryClientProvider client={client}>
+        <BreakdownPage dimension="repo" name="Repo" filterKey="repo" filters={filters} onSelect={() => {}} />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain("Merged PRs");
+    expect(html).toContain("Per merged PR");
+    expect(html).toContain("$2.00");
+    expect(html).toContain("$0.33 API-eq.");
+    expect(html).toContain('title="Shown from 3 merged PRs"');
+    expect(html).toContain("Cost per merged PR is attributed by repo");
+  });
+
+  it("tells admins to connect GitHub when no PR merged", () => {
+    const client = seeded();
+    client.setQueryData(reportKey("efficiency", filters), { ...range, min_merged_prs: 3, merged_prs: 0, repos: [] });
+    const html = renderToString(
+      <QueryClientProvider client={client}>
+        <BreakdownPage dimension="repo" name="Repo" filterKey="repo" filters={filters} onSelect={() => {}} isAdmin />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain("Connect GitHub under Manage, Integrations");
+  });
+});
+
 describe("Manage", () => {
   function admin(): QueryClient {
     const client = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });

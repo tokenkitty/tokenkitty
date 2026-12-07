@@ -116,3 +116,19 @@ export interface Breakdown extends ReportRange {
   rows: BreakdownRow[];
   total: { cost_real_usd: string; cost_api_equivalent_usd: string };
 }
+
+/** A repo's spend and merged PRs; per-PR figures only from min_merged_prs on (D60). */
+export interface RepoEfficiency {
+  repo: string;
+  merged_prs: number;
+  cost_real_usd: string;
+  cost_api_equivalent_usd: string;
+  cost_real_per_pr_usd: string | null;
+  cost_api_equivalent_per_pr_usd: string | null;
+}
+
+export interface Efficiency extends ReportRange {
+  min_merged_prs: number;
+  merged_prs: number;
+  repos: RepoEfficiency[];
+}

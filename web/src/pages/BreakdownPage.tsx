@@ -1,6 +1,6 @@
 import BreakdownTable from "../components/BreakdownTable";
-import { buttonClass, Card, ErrorText, Loading } from "../components/ui";
-import type { Breakdown, BreakdownRow, Dimension } from "../lib/api";
+import { buttonClass, Card, ErrorText, Loading, Notice } from "../components/ui";
+import type { Breakdown, BreakdownRow, Dimension, Efficiency } from "../lib/api";
 import { type Filters, type ListKey, toSearch, withList } from "../lib/filters";
 import { formatCount, formatUSD } from "../lib/format";
 import { useReport } from "../lib/queries";
@@ -14,14 +14,19 @@ interface Props {
   filters: Filters;
   /** Called with the new filters when a row is chosen: open the overview for it. */
   onSelect: (f: Filters) => void;
+  /** Admins are told where to connect GitHub. */
+  isAdmin?: boolean;
 }
 
 const plurals: Record<string, string> = { Person: "people" };
 
 /** A ranked table of spend per person or repo, with a CSV export. */
-export default function BreakdownPage({ dimension, name, filterKey, filters, onSelect }: Props) {
+export default function BreakdownPage({ dimension, name, filterKey, filters, onSelect, isAdmin = false }: Props) {
   const report = useReport<Breakdown>("breakdown", filters, { dimension, limit: "500" });
   const csv = `/api/v1/export.csv${toSearch(filters, { dimension, limit: "500" })}`;
+  const isRepo = dimension === "repo";
+  const efficiency = useReport<Efficiency>("efficiency", filters, {}, isRepo);
+  const prs = isRepo && efficiency.data ? { byRepo: new Map(efficiency.data.repos.map((e) => [e.repo, e])), min: efficiency.data.min_merged_prs } : undefined;
 
   function select(r: BreakdownRow) {
     onSelect(withList(filters, filterKey, [r.key]));
@@ -55,7 +60,23 @@ export default function BreakdownPage({ dimension, name, filterKey, filters, onS
           <ErrorText error={report.error} />
         </div>
       ) : (
-        <BreakdownTable dimension={dimension} name={name} rows={rows} onSelect={select} />
+        <>
+          {isRepo && efficiency.data && efficiency.data.merged_prs === 0 && (
+            <div className="px-4 pb-3 sm:px-5">
+              <Notice tone="info">
+                {isAdmin
+                  ? "No merged PRs in this range. Connect GitHub under Manage, Integrations, to see the cost per merged PR of each repo."
+                  : "No merged PRs in this range. Cost per merged PR appears once an admin connects GitHub."}
+              </Notice>
+            </div>
+          )}
+          <BreakdownTable dimension={dimension} name={name} rows={rows} onSelect={select} prs={prs} />
+          {prs && efficiency.data && efficiency.data.merged_prs > 0 && (
+            <p className="border-t border-(--border) px-4 py-3 text-xs text-(--muted) sm:px-5">
+              {`Cost per merged PR is attributed by repo: all spend in a repo over the range, divided by the PRs merged in it. Shown from ${efficiency.data.min_merged_prs} merged PRs.`}
+            </p>
+          )}
+        </>
       )}
     </Card>
   );
