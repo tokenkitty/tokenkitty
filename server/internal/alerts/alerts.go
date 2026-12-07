@@ -192,9 +192,17 @@ func budgetClaim(b store.Budget, st store.BudgetStatus, threshold int, orgName s
 	if b.Scope == store.ScopeOrg || who == "" {
 		who = orgName
 	}
-	title := fmt.Sprintf("%s reached %d%% of its %s budget", who, threshold, periodWords[b.Period])
-	text := fmt.Sprintf("%s of %s spent in %s (%s%%). Real cost only: usage covered by a subscription or seat is not counted.",
-		usd(st.SpentUSD), usd(b.AmountUSD), st.Period.Key, trimPercent(st.Percent))
+	their := "its"
+	if b.Scope == store.ScopePerson {
+		their = "their"
+	}
+	title := fmt.Sprintf("%s reached %d%% of %s %s budget", who, threshold, their, periodWords[b.Period])
+	when := "in " + st.Period.Key
+	if b.Period == store.PeriodDay {
+		when = "on " + st.Period.Key
+	}
+	text := fmt.Sprintf("%s of %s spent %s (%s%%).",
+		usd(st.SpentUSD), usd(b.AmountUSD), when, trimPercent(st.Percent))
 	return store.AlertClaim{
 		Kind: store.AlertBudget, RefID: b.ID, PeriodKey: st.Period.Key, Threshold: threshold,
 		Title: title, Text: text, Channels: b.Channels,
