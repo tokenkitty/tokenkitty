@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/tokenkitty/tokenkitty/internal/id"
 	"github.com/tokenkitty/tokenkitty/pricing"
@@ -228,5 +229,55 @@ func TestTimeseries(t *testing.T) {
 	}
 	if _, err := s.Timeseries(ctx, november, "source", IntervalDay); !errors.Is(err, ErrBadQuery) {
 		t.Errorf("unknown dimension: %v", err)
+	}
+}
+
+// TestBreakdownBasis: each row says how much of its real cost is our estimate
+// and how much is plan fees; the rest was billed by the vendor.
+func TestBreakdownBasis(t *testing.T) {
+	s, _ := reportStore(t)
+	rows, err := s.Breakdown(context.Background(), november, DimTool, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	got := map[string]string{}
+	for _, r := range rows {
+		got[r.Key] = r.CostRealUSD + "|" + r.CostEstimatedUSD + "|" + r.CostPlanFeesUSD
+	}
+	// claude_code: 8.00 estimated locally (subscription usage is API-equivalent, not real) + 4.00 billed through the API
+	if got["claude_code"] != "12.000000|8.000000|0.000000" || got["codex"] != "1.000000|1.000000|0.000000" {
+		t.Errorf("basis %v", got)
+	}
+}
+
+func TestTopSessions(t *testing.T) {
+	s, ids := reportStore(t)
+	ctx := context.Background()
+	if _, err := s.db.Exec(ctx, `UPDATE sessions SET cost_usd = CASE session_id WHEN 's-ana' THEN 5.5 WHEN 's-bob' THEN 9 ELSE 50 END,
+		total_tokens = 1000, event_count = 3`); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.TopSessions(ctx, november, 10)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// s-old is outside November; s-bob overlaps its first hour
+	if len(got) != 2 || got[0].SessionID != "s-bob" || got[1].SessionID != "s-ana" {
+		t.Fatalf("sessions %+v", got)
+	}
+	a := got[1]
+	if a.Person != "Ana" || a.PersonKey != ids["ana"] || a.Tool != "claude_code" || a.Repo != "github.com/acme/api" ||
+		a.CostUSD != "5.500000" || a.Tokens != 1000 || a.Events != 3 || len(a.Models) != 1 || a.LastSeen.Sub(a.FirstSeen) != time.Hour {
+		t.Errorf("ana %+v", a)
+	}
+	// filters: a person, a tool
+	if mine, _ := s.TopSessions(ctx, Filter{From: november.From, To: november.To, People: []string{ids["ana"]}}, 10); len(mine) != 1 || mine[0].SessionID != "s-ana" {
+		t.Errorf("person %+v", mine)
+	}
+	if codex, _ := s.TopSessions(ctx, Filter{From: november.From, To: november.To, Tools: []string{"codex"}}, 1); len(codex) != 1 || codex[0].SessionID != "s-bob" {
+		t.Errorf("tool %+v", codex)
+	}
+	if _, err := s.TopSessions(ctx, november, 0); !errors.Is(err, ErrBadQuery) {
+		t.Errorf("limit 0: %v", err)
 	}
 }
