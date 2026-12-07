@@ -219,7 +219,15 @@ func (s *Service) Send(ctx context.Context, channelID string, m Message) error {
 	if err != nil {
 		return err
 	}
-	switch c.Kind {
+	if err := s.deliver(ctx, c.Kind, t, m); err != nil {
+		// name the channel: an alert can go to several
+		return fmt.Errorf("%s: %w", c.Name, err)
+	}
+	return nil
+}
+
+func (s *Service) deliver(ctx context.Context, kind string, t Target, m Message) error {
+	switch kind {
 	case KindSlack:
 		text := "*" + m.Title + "*\n" + m.Text
 		if m.Link != "" {
@@ -233,7 +241,7 @@ func (s *Service) Send(ctx context.Context, channelID string, m Message) error {
 	case KindEmail:
 		return s.email(t.To, m)
 	}
-	return fmt.Errorf("unknown channel kind %q", c.Kind)
+	return fmt.Errorf("unknown channel kind %q", kind)
 }
 
 // Test sends a test message.

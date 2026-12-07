@@ -7,7 +7,6 @@ import (
 	"log/slog"
 	"os"
 	"slices"
-	"strings"
 	"testing"
 	"time"
 
@@ -204,7 +203,7 @@ func TestRetry(t *testing.T) {
 	job := &Job{Store: st, Sender: snd, Logger: slog.New(slog.DiscardHandler), Now: func() time.Time { return now }}
 	_ = job.Run(ctx)
 	hist, _ := st.ListAlerts(ctx, 0)
-	if len(hist) != 1 || hist[0].Status != store.AlertFailed || !slices.Equal(hist[0].Channels, []string{ops.ID}) || !strings.Contains(hist[0].LastError, "503") {
+	if len(hist) != 1 || hist[0].Status != store.AlertFailed || !slices.Equal(hist[0].Channels, []string{ops.ID}) || hist[0].LastError != "the receiver answered 503" {
 		t.Fatalf("after failure %+v", hist)
 	}
 	snd.fail[ops.ID] = false
@@ -266,7 +265,7 @@ func TestRunawayAlerts(t *testing.T) {
 	_ = job.Run(ctx)
 	_ = job.Run(ctx)
 	if got := snd.got[ch.ID]; len(got) != 1 ||
-		got[0].Title != "Runaway session: an unassigned claude_code session cost $62.10 (limit $50.00 per session)" ||
+		got[0].Title != "Runaway session: an unassigned Claude Code session cost $62.10 (limit $50.00 per session)" ||
 		got[0].Text != "Session in github.com/acme/api, active 2026-12-05 10:00 to 11:00 UTC: 3.2M tokens, $62.10. Session cost is before reconciliation with vendor billing." {
 		t.Fatalf("runaway %+v", got)
 	}

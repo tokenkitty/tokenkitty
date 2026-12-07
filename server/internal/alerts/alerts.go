@@ -234,10 +234,6 @@ func (j *Job) runaway(ctx context.Context, now time.Time) error {
 // runawayClaim describes a session by its metadata only: tool, person, repo,
 // times, tokens and cost. Never prompts, paths or commands.
 func runawayClaim(s store.RunawaySession, r store.RunawayRule) store.AlertClaim {
-	who := s.Person
-	if who == "" {
-		who = "An unassigned developer"
-	}
 	var why []string
 	if s.OverCost {
 		why = append(why, fmt.Sprintf("cost %s (limit %s per session)", usd(s.CostUSD), usd(r.MaxSessionUSD)))
@@ -245,9 +241,10 @@ func runawayClaim(s store.RunawaySession, r store.RunawayRule) store.AlertClaim 
 	if s.OverRate {
 		why = append(why, fmt.Sprintf("used %s tokens per hour (limit %s)", compact(s.TokensPerHour), compact(r.MaxTokensPerHour)))
 	}
-	title := fmt.Sprintf("Runaway session: %s's %s session %s", who, s.Tool, strings.Join(why, " and "))
+	tool := toolName(s.Tool)
+	title := fmt.Sprintf("Runaway session: %s's %s session %s", s.Person, tool, strings.Join(why, " and "))
 	if s.Person == "" {
-		title = fmt.Sprintf("Runaway session: an unassigned %s session %s", s.Tool, strings.Join(why, " and "))
+		title = fmt.Sprintf("Runaway session: an unassigned %s session %s", tool, strings.Join(why, " and "))
 	}
 	where := ""
 	if s.Repo != "" {
@@ -265,6 +262,19 @@ func runawayClaim(s store.RunawaySession, r store.RunawayRule) store.AlertClaim 
 			"over_cost": s.OverCost, "over_rate": s.OverRate,
 		},
 	}
+}
+
+var toolNames = map[string]string{
+	"claude_code": "Claude Code", "codex": "Codex", "antigravity": "Antigravity", "opencode": "OpenCode",
+	"cursor": "Cursor", "copilot": "GitHub Copilot", "gemini_cli": "Gemini CLI",
+}
+
+// toolName is a tool as people know it; the web app uses the same names.
+func toolName(tool string) string {
+	if n, ok := toolNames[tool]; ok {
+		return n
+	}
+	return tool
 }
 
 // usd formats a decimal string as dollars with cents and thousands separators: "$1,234.50".
