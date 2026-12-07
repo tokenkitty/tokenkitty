@@ -10,6 +10,7 @@ import BreakdownPage from "./pages/BreakdownPage";
 import Budgets from "./pages/Budgets";
 import Integrations from "./pages/Integrations";
 import Manage from "./pages/Manage";
+import MyData from "./pages/MyData";
 import Overview from "./pages/Overview";
 import SessionsPage from "./pages/SessionsPage";
 
@@ -210,6 +211,86 @@ describe("Sessions", () => {
     expect(html).toContain(">Basis<");
     expect(html).toContain(">Estimated<"); // 9 of 12 estimated
     expect(html).toContain(">Billed<");
+  });
+});
+
+describe("My data", () => {
+  const event = {
+    event_id: "9f2c1e",
+    source: "claude_code_local",
+    tool: "claude_code",
+    origin: "local",
+    granularity: "turn",
+    occurred_at: "2026-12-05T10:00:00Z",
+    session_id: "sess-1",
+    repo: "github.com/acme/api",
+    model: "claude-sonnet-5-5",
+    provider: "anthropic",
+    actor: "device d1",
+    input_tokens: 1200,
+    output_tokens: 300,
+    cache_read_tokens: 50_000,
+    cache_write_tokens: 0,
+    cache_write_1h_tokens: 0,
+    reasoning_tokens: 0,
+    requests: 1,
+    cost_reported_usd: null,
+    cost_estimated_usd: "0.012300",
+    pricing_version: "2026-12-02",
+    billing_mode: "api",
+    plan: null,
+    collector_version: "0.9.0",
+    source_version: "2.4.1",
+    ingested_at: "2026-12-05T10:01:00Z",
+  };
+
+  function render(data: unknown): string {
+    const c = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    c.setQueryData(["me", "data"], data);
+    return renderToString(
+      <QueryClientProvider client={c}>
+        <MyData />
+      </QueryClientProvider>,
+    );
+  }
+
+  it("shows every stored field of the latest event, and what is never collected", () => {
+    const html = render({
+      linked: true,
+      person: { display_name: "Dev", primary_email: "dev@example.com", team: "Platform" },
+      identities: [{ kind: "device", value: "d1", device_os: "windows", first_seen_at: "2026-11-01T00:00:00Z", last_used_on: "2026-12-05" }],
+      events: { count: 2, first_at: "2026-11-01T09:00:00Z", last_at: "2026-12-05T10:00:00Z" },
+      recent_events: [event],
+    });
+    for (const field of ["event_id", "session_id", "cache_write_1h_tokens", "cost_reported_usd", "collector_version", "ingested_at"]) {
+      expect(html).toContain(`>${field}<`);
+    }
+    expect(html).toContain("claude-sonnet-5-5");
+    expect(html).toContain("0.012300");
+    expect(html).toContain("Device (windows)");
+    expect(html).toContain("Prompts, model responses, system prompts or instructions");
+    expect(html).toContain("File paths or local directory names");
+    expect(html).toContain("Download as JSON");
+    expect(html).toContain("Platform");
+  });
+
+  it("explains when nothing is linked", () => {
+    const html = render({ linked: false });
+    expect(html).toContain("Nothing is linked to your account");
+    expect(html).not.toContain("Download as JSON");
+  });
+
+  it("gives developers their own navigation", () => {
+    const c = seeded();
+    c.setQueryData(["me"], { user: { id: "u2", email: "dev@example.com", role: "self", person_id: "p2" }, org: { name: "Acme", reporting_tz: "UTC" } });
+    const html = renderToString(<App client={c} />);
+    expect(html).toContain(">My data<");
+    expect(html).toContain(">Sessions<");
+    expect(html).not.toContain(">People<");
+    expect(html).not.toContain(">Teams<");
+    expect(html).not.toContain(">Budgets<");
+    expect(html).toContain("See exactly what is stored about you");
+    expect(html).not.toContain('aria-label="Team"');
   });
 });
 

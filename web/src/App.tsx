@@ -14,6 +14,7 @@ import BreakdownPage from "./pages/BreakdownPage";
 import Budgets from "./pages/Budgets";
 import Login from "./pages/Login";
 import Manage, { type ManageTab } from "./pages/Manage";
+import MyData from "./pages/MyData";
 import Overview from "./pages/Overview";
 import SessionsPage from "./pages/SessionsPage";
 
@@ -87,24 +88,29 @@ export function Dashboard({ me }: { me: Me }) {
   const setFilters = (f: Filters) => navigate(path + toSearch(f), { replace: true });
 
   const isAdmin = me.user.role === "admin";
-  const canSeeAlerts = me.user.role !== "self";
+  const isSelf = me.user.role === "self";
   const manageTab = path.startsWith("/manage/") ? (path.slice("/manage/".length) as ManageTab) : null;
   const managing = isAdmin && manageTab !== null && manageTabs.includes(manageTab);
-  const nav: NavItem[] = [
-    { path: "/", label: "Overview", report: true },
-    { path: "/people", label: "People", report: true },
-    { path: "/teams", label: "Teams", report: true },
-    { path: "/repos", label: "Repos", report: true },
-    { path: "/models", label: "Models", report: true },
-    { path: "/sessions", label: "Sessions", report: true },
-    ...(canSeeAlerts
-      ? [
-          { path: "/budgets", label: "Budgets" },
-          { path: "/alerts", label: "Alerts" },
-        ]
-      : []),
-    ...(isAdmin ? [{ path: "/manage/people", label: "Manage" }] : []),
-  ];
+  // a developer sees only their own usage: people and team pages would show one row
+  const nav: NavItem[] = isSelf
+    ? [
+        { path: "/", label: "Overview", report: true },
+        { path: "/repos", label: "Repos", report: true },
+        { path: "/models", label: "Models", report: true },
+        { path: "/sessions", label: "Sessions", report: true },
+        { path: "/me", label: "My data" },
+      ]
+    : [
+        { path: "/", label: "Overview", report: true },
+        { path: "/people", label: "People", report: true },
+        { path: "/teams", label: "Teams", report: true },
+        { path: "/repos", label: "Repos", report: true },
+        { path: "/models", label: "Models", report: true },
+        { path: "/sessions", label: "Sessions", report: true },
+        { path: "/budgets", label: "Budgets" },
+        { path: "/alerts", label: "Alerts" },
+        ...(isAdmin ? [{ path: "/manage/people", label: "Manage" }] : []),
+      ];
   const isCurrent = (p: NavItem) => (p.path.startsWith("/manage") ? managing : path === p.path);
   const hrefOf = (p: NavItem) => (p.report ? p.path + search : p.path);
   const follow = (p: NavItem) => (e: MouseEvent) => {
@@ -114,10 +120,13 @@ export function Dashboard({ me }: { me: Me }) {
     navigate(hrefOf(p));
   };
 
-  const hidden = !canSeeAlerts && (path === "/budgets" || path === "/alerts");
-  const report = reportPages[path];
+  const hidden = isSelf && ["/budgets", "/alerts", "/people", "/teams"].includes(path);
+  const report = hidden ? undefined : reportPages[path];
   let page;
   switch (managing ? "/manage" : hidden ? "" : path) {
+    case "/me":
+      page = <MyData />;
+      break;
     case "/budgets":
       page = <Budgets orgName={me.org?.name ?? "The organization"} tz={tz} isAdmin={isAdmin} />;
       break;
@@ -215,7 +224,10 @@ export function Dashboard({ me }: { me: Me }) {
                   <p className="text-xs text-(--muted)">{{ admin: "Admin", viewer: "Viewer", self: "Developer" }[me.user.role]}</p>
                 </div>
               }
-              items={[{ label: logout.isPending ? "Signing out…" : "Sign out", onSelect: () => logout.mutate(), disabled: logout.isPending }]}
+              items={[
+                { label: "My data", onSelect: () => navigate("/me") },
+                { label: logout.isPending ? "Signing out…" : "Sign out", onSelect: () => logout.mutate(), disabled: logout.isPending },
+              ]}
             />
           </div>
         </div>
@@ -236,17 +248,31 @@ export function Dashboard({ me }: { me: Me }) {
         )}
       </header>
       <main className="mx-auto max-w-7xl space-y-5 px-4 py-6 sm:px-6">
-        {me.user.role === "self" && (
+        {isSelf && report && (
           <p className="rounded-lg bg-(--accent-bg) px-3 py-2.5 text-sm text-(--ink-2)">
-            {me.user.person_id
-              ? "You are seeing your own usage."
-              : "No usage is linked to your account yet. Enroll a device with this email address."}
+            {me.user.person_id ? (
+              <>
+                {"You are seeing your own usage. "}
+                <a
+                  href="/me"
+                  className="font-medium text-(--accent) hover:underline"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigate("/me");
+                  }}
+                >
+                  See exactly what is stored about you
+                </a>
+              </>
+            ) : (
+              "No usage is linked to your account yet. Enroll a device with this email address."
+            )}
           </p>
         )}
         {report && !managing && (
           <>
             <PageHeader title={report.title} description={report.description} />
-            <FilterBar filters={filters} tz={tz} onChange={setFilters} noBilling={path === "/sessions"} />
+            <FilterBar filters={filters} tz={tz} onChange={setFilters} noBilling={path === "/sessions"} noTeam={isSelf} />
           </>
         )}
         {page}
