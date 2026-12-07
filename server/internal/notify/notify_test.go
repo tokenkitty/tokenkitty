@@ -196,7 +196,7 @@ func TestSend(t *testing.T) {
 	bad := &receiver{status: http.StatusGone}
 	bsrv := bad.server(t)
 	err := s.Send(ctx, seal(t, s, m, KindWebhook, Target{URL: bsrv.URL + "/hooks/secret-path"}), msg)
-	if err == nil || !strings.Contains(err.Error(), "410") || strings.Contains(err.Error(), "secret-path") {
+	if err == nil || err.Error() != "x: the receiver answered 410" || strings.Contains(err.Error(), "secret-path") {
 		t.Errorf("failing receiver: %v", err)
 	}
 

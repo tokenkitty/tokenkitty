@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { actorKind, suggestName, timeZones, typedValues } from "./admin";
+import { alertStatus, budgetLabel, budgetState, pace, parseThresholds } from "./alerts";
 import type { Point } from "./api";
 import { activePreset, addDays, daysBetween, effectiveRange, emptyLists, parseFilters, presetRange, todayIn, toSearch, withList } from "./filters";
-import { formatChange, formatCount, formatPercent, formatRange, formatUSD, planName, rowLabel } from "./format";
+import { formatAgo, formatChange, formatCount, formatPercent, formatRange, formatUSD, planName, rowLabel } from "./format";
 import { periods, pivot, seriesColor } from "./series";
 
 // 2026-12-01 23:30 in Addis Ababa (UTC+3) is 20:30 UTC
@@ -159,5 +160,60 @@ describe("admin", () => {
     expect(zones).toContain("UTC");
     expect(zones[0]).toBe("Etc/Some_Old_Name");
     expect(timeZones("UTC").filter((z) => z === "UTC")).toHaveLength(1);
+  });
+});
+
+describe("alerts", () => {
+  it("parses thresholds", () => {
+    expect(parseThresholds("50, 80,100")).toEqual([50, 80, 100]);
+    expect(parseThresholds("100% 50%")).toEqual([50, 100]);
+    expect(parseThresholds("")).toBeNull();
+    expect(parseThresholds("50, 50")).toBeNull();
+    expect(parseThresholds("0")).toBeNull();
+    expect(parseThresholds("12.5")).toBeNull();
+    expect(parseThresholds("1001")).toBeNull();
+    expect(parseThresholds("1 2 3 4 5 6 7 8 9 10 11")).toBeNull();
+  });
+
+  it("names budgets and statuses", () => {
+    expect(budgetLabel({ scope: "org", scope_label: null, scope_id: null }, "Acme")).toBe("Acme");
+    expect(budgetLabel({ scope: "repo", scope_label: "github.com/acme/api", scope_id: "github.com/acme/api" }, "Acme")).toBe("github.com/acme/api");
+    expect(alertStatus("superseded")).toBe("Skipped");
+  });
+
+  it("projects spend to the end of the period", () => {
+    const st = { period_key: "2026-12", from: "2026-12-01", to: "2026-12-31", spent_usd: "100.000000", percent: 50 };
+    expect(pace(st, "2026-12-10")).toEqual({ daysLeft: 21, projectedUSD: 310 });
+    expect(pace(st, "2026-12-31")).toEqual({ daysLeft: 0, projectedUSD: null });
+    expect(pace(st, "2026-11-30")).toEqual({ daysLeft: 31, projectedUSD: null });
+  });
+
+  it("names a budget's state", () => {
+    const b = {
+      id: "b",
+      scope: "org" as const,
+      scope_id: null,
+      scope_label: null,
+      period: "month" as const,
+      amount_usd: "200.00",
+      thresholds: [50, 80, 100],
+      channels: [],
+      status: { period_key: "2026-12", from: "2026-12-01", to: "2026-12-31", spent_usd: "100", percent: 50 },
+    };
+    expect(budgetState({ ...b, status: { ...b.status, percent: 40 } }, { daysLeft: 20, projectedUSD: 150 })).toEqual({ tone: "ok", label: "On track" });
+    expect(budgetState({ ...b, status: { ...b.status, percent: 40 } }, { daysLeft: 20, projectedUSD: 250 })).toEqual({ tone: "warn", label: "Heading over" });
+    expect(budgetState({ ...b, status: { ...b.status, percent: 85 } }, null)).toEqual({ tone: "warn", label: "Past 80%" });
+    expect(budgetState({ ...b, status: { ...b.status, percent: 100 } }, null)).toEqual({ tone: "error", label: "Budget used" });
+    expect(budgetState({ ...b, status: { ...b.status, percent: 130 } }, null)).toEqual({ tone: "error", label: "Over budget" });
+    expect(budgetState({ ...b, status: null }, null).label).toBe("No data");
+  });
+
+  it("formats how long ago", () => {
+    const now = new Date("2026-12-07T12:00:00Z");
+    expect(formatAgo("2026-12-07T11:59:40Z", now)).toBe("just now");
+    expect(formatAgo("2026-12-07T11:55:00Z", now)).toBe("5 minutes ago");
+    expect(formatAgo("2026-12-07T09:00:00Z", now)).toBe("3 hours ago");
+    expect(formatAgo("2026-12-06T12:00:00Z", now)).toBe("yesterday");
+    expect(formatAgo("2026-11-01T12:00:00Z", now)).toBe("Nov 1, 2026");
   });
 });
