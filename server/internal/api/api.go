@@ -37,6 +37,8 @@ type Options struct {
 	Budgets BudgetStore
 	// Channels manages where alerts go (admins only). Mounted only together with Users.
 	Channels ChannelService
+	// Alerts serves the alert history and the runaway-session rule. Mounted only together with Users.
+	Alerts AlertStore
 }
 
 // NewHandler returns the server's root HTTP handler.
@@ -87,6 +89,9 @@ func NewHandler(o Options) http.Handler {
 		}
 		if o.Channels != nil {
 			mountChannels(mux, o)
+		}
+		if o.Alerts != nil {
+			mountAlerts(mux, o)
 		}
 	}
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {

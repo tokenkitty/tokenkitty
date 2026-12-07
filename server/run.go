@@ -12,6 +12,7 @@ import (
 
 	"github.com/tokenkitty/tokenkitty/internal/buildinfo"
 	"github.com/tokenkitty/tokenkitty/pricing"
+	"github.com/tokenkitty/tokenkitty/server/internal/alerts"
 	"github.com/tokenkitty/tokenkitty/server/internal/api"
 	"github.com/tokenkitty/tokenkitty/server/internal/auth"
 	"github.com/tokenkitty/tokenkitty/server/internal/config"
@@ -116,6 +117,7 @@ func serve(ctx context.Context, getenv func(string) string, logOut io.Writer) er
 	}}
 	go imports.Schedule(ctx, importers.DefaultEvery)
 	channels := &notify.Service{Store: st, Box: box, SMTP: notify.SMTP{Addr: cfg.SMTPAddr, User: cfg.SMTPUser, Password: cfg.SMTPPassword, From: cfg.SMTPFrom}}
+	go (&alerts.Job{Store: st, Sender: channels, Logger: logger}).Schedule(ctx, alerts.DefaultEvery)
 	if err := st.SyncPlanPrices(ctx); err != nil {
 		return err
 	}
@@ -137,6 +139,7 @@ func serve(ctx context.Context, getenv func(string) string, logOut io.Writer) er
 			Integrations: imports,
 			Budgets:      st,
 			Channels:     channels,
+			Alerts:       st,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,
