@@ -6,7 +6,9 @@ import { api, ApiError, type Me } from "./lib/api";
 import { type Filters, parseFilters, toSearch } from "./lib/filters";
 import { createQueryClient } from "./lib/queries";
 import { navigate, useLocation } from "./lib/router";
+import Alerts from "./pages/Alerts";
 import BreakdownPage from "./pages/BreakdownPage";
+import Budgets from "./pages/Budgets";
 import Login from "./pages/Login";
 import Manage, { type ManageTab } from "./pages/Manage";
 import Overview from "./pages/Overview";
@@ -59,10 +61,20 @@ export function Dashboard({ me }: { me: Me }) {
   const isAdmin = me.user.role === "admin";
   const manageTab = path.startsWith("/manage/") ? (path.slice("/manage/".length) as ManageTab) : null;
   const managing = isAdmin && manageTab !== null && ["people", "teams", "unassigned", "integrations", "organization"].includes(manageTab);
-  const nav = isAdmin ? [...pages, { path: "/manage/people", label: "Manage" }] : pages;
+  const canSeeAlerts = me.user.role !== "self";
+  const alertPages = canSeeAlerts ? [{ path: "/budgets", label: "Budgets" }, { path: "/alerts", label: "Alerts" }] : [];
+  const nav = [...pages, ...alertPages, ...(isAdmin ? [{ path: "/manage/people", label: "Manage" }] : [])];
+  const unfiltered = managing || (canSeeAlerts && (path === "/budgets" || path === "/alerts"));
 
+  const hidden = !canSeeAlerts && (path === "/budgets" || path === "/alerts");
   let page;
-  switch (managing ? "/manage" : path) {
+  switch (managing ? "/manage" : hidden ? "" : path) {
+    case "/budgets":
+      page = <Budgets orgName={me.org?.name ?? "The organization"} tz={tz} isAdmin={isAdmin} />;
+      break;
+    case "/alerts":
+      page = <Alerts isAdmin={isAdmin} />;
+      break;
     case "/manage":
       page = <Manage tab={manageTab as ManageTab} onTab={(t) => navigate(`/manage/${t}`)} />;
       break;
@@ -103,21 +115,21 @@ export function Dashboard({ me }: { me: Me }) {
             <img src="/favicon.svg" alt="" width={28} height={28} />
             <span className="font-semibold">{me.org?.name ?? "Tokenkitty"}</span>
           </div>
-          <nav aria-label="Pages" className="flex gap-1">
+          <nav aria-label="Pages" className="-mx-1 flex w-full gap-1 overflow-x-auto px-1 [scrollbar-width:none] sm:w-auto">
             {nav.map((p) => {
               const current = p.path.startsWith("/manage") ? managing : path === p.path;
               return (
                 <a
                   key={p.path}
-                  href={p.path.startsWith("/manage") ? p.path : p.path + search}
+                  href={p.path.startsWith("/manage") || alertPages.some((a) => a.path === p.path) ? p.path : p.path + search}
                   aria-current={current ? "page" : undefined}
                   onClick={(e) => {
                     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
                     e.preventDefault();
-                    if (p.path.startsWith("/manage")) navigate(p.path);
+                    if (p.path.startsWith("/manage") || alertPages.some((a) => a.path === p.path)) navigate(p.path);
                     else go(p.path);
                   }}
-                  className={`rounded-md px-3 py-1.5 text-sm ${current ? "bg-(--surface-2) font-medium text-(--ink)" : "text-(--ink-2) hover:text-(--ink)"}`}
+                  className={`shrink-0 rounded-md px-3 py-1.5 text-sm whitespace-nowrap ${current ? "bg-(--surface-2) font-medium text-(--ink)" : "text-(--ink-2) hover:text-(--ink)"}`}
                 >
                   {p.label}
                 </a>
@@ -140,7 +152,7 @@ export function Dashboard({ me }: { me: Me }) {
             {me.user.person_id ? "You are seeing your own usage." : "No usage is linked to your account yet. Enroll a device with this email address."}
           </p>
         )}
-        {!managing && <FilterBar filters={filters} tz={tz} onChange={setFilters} />}
+        {!unfiltered && <FilterBar filters={filters} tz={tz} onChange={setFilters} />}
         {page}
       </main>
     </div>

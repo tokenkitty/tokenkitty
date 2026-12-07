@@ -5,7 +5,9 @@ import App from "./App";
 import type { Breakdown, Me, Summary, Timeseries } from "./lib/api";
 import { emptyLists, type Filters } from "./lib/filters";
 import { reportKey } from "./lib/queries";
+import Alerts from "./pages/Alerts";
 import BreakdownPage from "./pages/BreakdownPage";
+import Budgets from "./pages/Budgets";
 import Integrations from "./pages/Integrations";
 import Manage from "./pages/Manage";
 import Overview from "./pages/Overview";
@@ -237,5 +239,131 @@ describe("Integrations", () => {
       </QueryClientProvider>,
     );
     expect(html).toContain("Set TOKENKITTY_SECRET_KEY on the server");
+  });
+});
+
+describe("Budgets and alerts", () => {
+  function client(): QueryClient {
+    const c = new QueryClient({ defaultOptions: { queries: { retry: false, staleTime: Infinity } } });
+    c.setQueryData(["budgets"], [
+      {
+        id: "b1",
+        scope: "team",
+        scope_id: "t1",
+        scope_label: "Platform",
+        period: "month",
+        amount_usd: "500.00",
+        thresholds: [50, 80, 100],
+        channels: ["c1"],
+        status: { period_key: "2026-12", from: "2026-12-01", to: "2026-12-31", spent_usd: "412.500000", percent: 82.5 },
+      },
+      { id: "b2", scope: "org", scope_id: null, scope_label: null, period: "day", amount_usd: "20.00", thresholds: [100], channels: [], status: null },
+    ]);
+    c.setQueryData(["admin", "channels"], {
+      secret_key_set: true,
+      email_enabled: false,
+      channels: [{ id: "c1", kind: "slack", name: "Leads", hint: "hooks.slack.com…abcd", created_at: "2026-12-01T00:00:00Z" }],
+    });
+    c.setQueryData(["admin", "people"], []);
+    c.setQueryData(["admin", "teams"], []);
+    c.setQueryData(["alerts", "history"], [
+      {
+        id: "a1",
+        kind: "budget_threshold",
+        ref_id: "b1",
+        period_key: "2026-12",
+        threshold: 80,
+        title: "Platform reached 80% of its monthly budget",
+        text: "$412.50 of $500.00 spent in 2026-12 (82.5%).",
+        data: {},
+        status: "failed",
+        attempts: 2,
+        last_error: "Leads: the receiver answered 503",
+        created_at: "2026-12-05T12:00:00Z",
+        sent_at: null,
+      },
+    ]);
+    c.setQueryData(["alerts", "runaway"], { max_session_usd: "50.00", max_tokens_per_hour: null, channels: [], updated_at: null });
+    return c;
+  }
+
+  it("shows each budget's spend against its thresholds", () => {
+    const html = renderToString(
+      <QueryClientProvider client={client()}>
+        <Budgets orgName="Acme" tz="UTC" isAdmin={true} />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain("Platform");
+    expect(html).toContain("Monthly");
+    expect(html).toContain("$412.50");
+    expect(html).toContain(" of $500.00");
+    expect(html).toContain("82.5%");
+    expect(html).toContain("Past 80%");
+    expect(html).toContain("Dec 1 – Dec 31, 2026");
+    expect(html).toContain("Alerts to Leads");
+    expect(html).toContain("Acme");
+    expect(html).toContain("Spend is not available right now.");
+    expect(html).toContain("No channels: alerts are kept in the history only");
+    expect(html).toContain("New budget");
+    expect(html).toContain("Past a threshold");
+  });
+
+  it("is read-only for viewers", () => {
+    const html = renderToString(
+      <QueryClientProvider client={client()}>
+        <Budgets orgName="Acme" tz="UTC" isAdmin={false} />
+      </QueryClientProvider>,
+    );
+    expect(html).not.toContain("New budget");
+    expect(html).not.toContain("Delete");
+    expect(html).not.toContain("Leads");
+  });
+
+  it("explains budgets when there are none", () => {
+    const c = client();
+    c.setQueryData(["budgets"], []);
+    const html = renderToString(
+      <QueryClientProvider client={c}>
+        <Budgets orgName="Acme" tz="UTC" isAdmin={true} />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain("No budgets yet");
+    expect(html).toContain("Add your first budget");
+  });
+
+  it("shows the alert history, the runaway rule and the channels", () => {
+    const html = renderToString(
+      <QueryClientProvider client={client()}>
+        <Alerts isAdmin={true} />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain("Platform reached 80% of its monthly budget");
+    expect(html).toContain("Failed");
+    expect(html).toContain("Leads: the receiver answered 503 (tried 2 times)");
+    expect(html).toContain('value="50.00"');
+    expect(html).toContain(">On<");
+    expect(html).toContain("Slack · hooks.slack.com…abcd");
+    expect(html).toContain(">Test<");
+    expect(html).not.toContain("TOKENKITTY_SECRET_KEY");
+  });
+
+  it("shows viewers the rule without channels", () => {
+    const html = renderToString(
+      <QueryClientProvider client={client()}>
+        <Alerts isAdmin={false} />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain("Alerts when a session costs $50.00 or more.");
+    expect(html).not.toContain("Channels");
+  });
+
+  it("is in the navigation for admins and viewers, not for developers", () => {
+    const c = seeded();
+    const viewer: Me = { user: { id: "u2", email: "v@example.com", role: "viewer", person_id: null }, org: { name: "Acme", reporting_tz: "UTC" } };
+    c.setQueryData(["me"], viewer);
+    expect(renderToString(<App client={c} />)).toContain("Budgets");
+    const self = seeded();
+    self.setQueryData(["me"], { ...viewer, user: { ...viewer.user, role: "self" } });
+    expect(renderToString(<App client={self} />)).not.toContain("Budgets");
   });
 });
