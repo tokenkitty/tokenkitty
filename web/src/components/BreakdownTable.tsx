@@ -1,7 +1,7 @@
 import type { BreakdownRow, Dimension, RepoEfficiency } from "../lib/api";
-import { formatCount, formatPercent, formatUSD, rowLabel } from "../lib/format";
+import { costBasis, formatCount, formatPercent, formatUSD, rowLabel } from "../lib/format";
 import { seriesColor } from "../lib/series";
-import { Empty, table } from "./ui";
+import { Empty, Pill, table } from "./ui";
 
 interface Props {
   dimension: Dimension;
@@ -21,11 +21,14 @@ export default function BreakdownTable({ dimension, rows, name, onSelect, prs }:
   }
   return (
     <div className={table.wrap}>
-      <table className={`${table.table} ${prs ? "min-w-[860px]" : "min-w-[680px]"}`}>
+      <table className={`${table.table} ${prs ? "min-w-[940px]" : "min-w-[760px]"}`}>
         <thead>
           <tr className={table.headRow}>
             <th className={table.th}>{name}</th>
             <th className={`${table.th} ${table.num}`}>Real cost</th>
+            <th className={table.th} title="Where most of the cost comes from">
+              Basis
+            </th>
             <th className={`${table.th} ${table.num}`} title="Subscription and seat plan usage, valued at API list prices">
               API-equivalent
             </th>
@@ -74,6 +77,9 @@ export default function BreakdownTable({ dimension, rows, name, onSelect, prs }:
                   </span>
                 </td>
                 <td className={`${table.td} ${table.num} font-medium`}>{formatUSD(r.cost_real_usd)}</td>
+                <td className={table.td}>
+                  <BasisPill row={r} />
+                </td>
                 <td className={`${table.td} ${table.num} text-(--ink-2)`}>{formatUSD(r.cost_api_equivalent_usd)}</td>
                 {prs && <PRCells e={prs.byRepo.get(r.key)} min={prs.min} />}
                 <td className={table.td}>
@@ -121,5 +127,15 @@ function PRCells({ e, min }: { e: RepoEfficiency | undefined; min: number }) {
         )}
       </td>
     </>
+  );
+}
+
+function BasisPill({ row }: { row: BreakdownRow }) {
+  const b = costBasis(row);
+  if (!b) return <span className="text-(--muted)">–</span>;
+  return (
+    <Pill tone={b.tone} title={b.title}>
+      {b.label}
+    </Pill>
   );
 }

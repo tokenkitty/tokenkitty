@@ -3,7 +3,7 @@ import { actorKind, suggestName, timeZones, typedValues } from "./admin";
 import { alertStatus, budgetLabel, budgetState, pace, parseThresholds } from "./alerts";
 import type { Point } from "./api";
 import { activePreset, addDays, daysBetween, effectiveRange, emptyLists, parseFilters, presetRange, todayIn, toSearch, withList } from "./filters";
-import { formatAgo, formatChange, formatCount, formatPercent, formatRange, formatUSD, planName, rowLabel } from "./format";
+import { costBasis, formatAgo, formatChange, formatDuration, formatCount, formatPercent, formatRange, formatUSD, planName, rowLabel } from "./format";
 import { periods, pivot, seriesColor } from "./series";
 
 // 2026-12-01 23:30 in Addis Ababa (UTC+3) is 20:30 UTC
@@ -220,5 +220,27 @@ describe("alerts", () => {
   it("names unassigned people by their kind", () => {
     expect(rowLabel("person", "a1", "Unassigned api_key anthropic:key-ci-7")).toBe("Unassigned API key: anthropic:key-ci-7");
     expect(rowLabel("person", "a2", "Ana Silva")).toBe("Ana Silva");
+  });
+
+  it("formats durations", () => {
+    expect(formatDuration(42)).toBe("42 s");
+    expect(formatDuration(12 * 60)).toBe("12 min");
+    expect(formatDuration(90 * 60)).toBe("1 h 30 min");
+    expect(formatDuration(3 * 3600)).toBe("3 h");
+    expect(formatDuration(51 * 3600)).toBe("2 d 3 h");
+  });
+
+  it("names where a row's cost comes from", () => {
+    const row = (real: string, equiv: string, est: string, plan: string) => ({
+      cost_real_usd: real,
+      cost_api_equivalent_usd: equiv,
+      cost_estimated_usd: est,
+      cost_plan_fees_usd: plan,
+    });
+    expect(costBasis(row("10", "0", "2", "0"))?.label).toBe("Billed");
+    expect(costBasis(row("10", "0", "6", "0"))?.label).toBe("Estimated");
+    expect(costBasis(row("20", "5", "0", "20"))?.label).toBe("Plan fees");
+    expect(costBasis(row("0", "50", "0", "0"))?.label).toBe("Plan usage");
+    expect(costBasis(row("0", "0", "0", "0"))).toBeNull();
   });
 });
