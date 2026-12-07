@@ -94,3 +94,23 @@ export function rowLabel(dimension: string, key: string, label: string): string 
   if (dimension === "repo" && key.startsWith("local/")) return `Local repo ${key.slice(6)}`;
   return label || key;
 }
+
+const relative = new Intl.RelativeTimeFormat("en-US", { numeric: "auto" });
+const fullTime = new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" });
+
+/** "just now", "5 minutes ago", "yesterday", "3 days ago"; older than a week shows the date. */
+export function formatAgo(iso: string, now: Date = new Date()): string {
+  const t = new Date(iso);
+  const s = Math.round((t.getTime() - now.getTime()) / 1000);
+  const a = Math.abs(s);
+  if (a < 45) return "just now";
+  if (a < 3600) return relative.format(Math.round(s / 60), "minute");
+  if (a < 86_400) return relative.format(Math.round(s / 3600), "hour");
+  if (a < 7 * 86_400) return relative.format(Math.round(s / 86_400), "day");
+  return formatDate(t.toISOString().slice(0, 10));
+}
+
+/** "Dec 7, 2026, 10:59 AM" in the viewer's time zone. */
+export function formatTime(iso: string): string {
+  return fullTime.format(new Date(iso));
+}

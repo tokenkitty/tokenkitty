@@ -17,6 +17,10 @@
   --warn-bg: #fff4d6;
   --warn-ink: #5c4300;
   --error-ink: #b42525;
+  --error-bg: #fdeaea;
+  --ok-ink: #17703f;
+  --ok-bg: #e2f3e8;
+  --accent-bg: #e7f0fb;
   /* categorical slots, fixed per tool (src/lib/series.ts) */
   --series-1: #2a78d6;
   --series-2: #eb6834;
@@ -45,6 +49,10 @@
     --warn-bg: #3a2e0c;
     --warn-ink: #f5d27a;
     --error-ink: #f08080;
+  --error-bg: #3b1818;
+  --ok-ink: #74d39e;
+  --ok-bg: #12301f;
+  --accent-bg: #15263c;
     --series-1: #3987e5;
     --series-2: #d95926;
     --series-3: #199e70;
@@ -72,6 +80,10 @@
   --warn-bg: #3a2e0c;
   --warn-ink: #f5d27a;
   --error-ink: #f08080;
+  --error-bg: #3b1818;
+  --ok-ink: #74d39e;
+  --ok-bg: #12301f;
+  --accent-bg: #15263c;
   --series-1: #3987e5;
   --series-2: #d95926;
   --series-3: #199e70;
