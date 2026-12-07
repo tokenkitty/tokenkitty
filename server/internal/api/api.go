@@ -74,6 +74,7 @@ func NewHandler(o Options) http.Handler {
 			mux.HandleFunc("GET /api/v1/timeseries", requireUser(o, timeseriesHandler(o)))
 			mux.HandleFunc("GET /api/v1/breakdown", requireUser(o, breakdownHandler(o)))
 			mux.HandleFunc("GET /api/v1/efficiency", requireUser(o, efficiencyHandler(o)))
+			mux.HandleFunc("GET /api/v1/sessions", requireUser(o, sessionsHandler(o)))
 			mux.HandleFunc("GET /api/v1/export.csv", requireUser(o, exportHandler(o)))
 		}
 		if o.Identity != nil {

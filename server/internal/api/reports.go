@@ -22,6 +22,7 @@ type ReportStore interface {
 	Breakdown(ctx context.Context, f store.Filter, dim string, limit int) ([]store.Row, error)
 	Timeseries(ctx context.Context, f store.Filter, dim, interval string) ([]store.Row, error)
 	Efficiency(ctx context.Context, f store.Filter) ([]store.RepoEfficiency, error)
+	TopSessions(ctx context.Context, f store.Filter, limit int) ([]store.Session, error)
 }
 
 const (
@@ -274,6 +275,9 @@ type breakdownRowJSON struct {
 	Share                float64    `json:"share"`
 	Tokens               tokensJSON `json:"tokens"`
 	Sessions             int64      `json:"sessions"`
+	// parts of the real cost: our estimate from list prices, and plan fees; the rest was billed by the vendor
+	CostEstimatedUSD string `json:"cost_estimated_usd"`
+	CostPlanFeesUSD  string `json:"cost_plan_fees_usd"`
 }
 
 // breakdown runs a breakdown request and returns its rows with their share of
@@ -313,6 +317,7 @@ func breakdown(o Options, w http.ResponseWriter, r *http.Request) (report, strin
 				out = append(out, breakdownRowJSON{
 					Key: row.Key, Label: row.Label, CostRealUSD: row.CostRealUSD, CostAPIEquivalentUSD: row.CostAPIEquivalentUSD,
 					Share: float64(int64(share*10000+0.5)) / 10000, Tokens: toTokensJSON(row.Tokens), Sessions: row.Sessions,
+					CostEstimatedUSD: zeroIfEmpty(row.CostEstimatedUSD), CostPlanFeesUSD: zeroIfEmpty(row.CostPlanFeesUSD),
 				})
 			}
 			return rep, dim, out, totals, true
@@ -320,6 +325,13 @@ func breakdown(o Options, w http.ResponseWriter, r *http.Request) (report, strin
 	}
 	reportFailed(o, w, err)
 	return report{}, "", nil, store.Totals{}, false
+}
+
+func zeroIfEmpty(s string) string {
+	if s == "" {
+		return "0.000000"
+	}
+	return s
 }
 
 // money parses a 6-decimal amount into micro-dollars; malformed input is 0.
