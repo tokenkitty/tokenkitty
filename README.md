@@ -60,7 +60,7 @@ tokenkitty enroll --server https://tokenkitty.example.com --code ENR-… --email
 
 `tokenkitty status` shows what it found and when it last sent. To roll it out with Intune, Jamf or Kandji, see [install/README.md](install/README.md#device-management-mdm). Add dashboard accounts with `tokenkitty-server admin create-user --email … --role viewer` (roles: `admin`, `viewer`, and `self` for people who should see only their own usage).
 
-The server listens on 127.0.0.1 only. Put it behind a reverse proxy with HTTPS before other machines use it.
+The server listens on 127.0.0.1 only, and refuses plain HTTP from other machines. Put it behind a reverse proxy with HTTPS (it trusts `X-Forwarded-Proto: https`) and set `TOKENKITTY_BASE_URL` to its address.
 
 ## How it works
 

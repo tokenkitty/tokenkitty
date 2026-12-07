@@ -15,7 +15,7 @@ func TestLoadDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.ListenAddr != ":8080" || c.OrgName != "Tokenkitty" || c.ReportingTZ != "UTC" || c.LogLevel != slog.LevelInfo {
+	if c.ListenAddr != ":8080" || c.OrgName != "Tokenkitty" || c.ReportingTZ != "UTC" || c.LogLevel != slog.LevelInfo || c.InsecureDev || c.BaseURL != "" {
 		t.Errorf("defaults = %+v", c)
 	}
 }
@@ -29,12 +29,15 @@ func TestLoadValues(t *testing.T) {
 		"TOKENKITTY_LOG_LEVEL":      "debug",
 		"TOKENKITTY_ADMIN_EMAIL":    " Admin@Example.com ",
 		"TOKENKITTY_ADMIN_PASSWORD": " spaces are kept ",
+		"TOKENKITTY_BASE_URL":       "https://tokenkitty.example.com/",
+		"TOKENKITTY_INSECURE_DEV":   "1",
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if c.ListenAddr != "127.0.0.1:9000" || c.OrgName != "Acme" || c.ReportingTZ != "Africa/Addis_Ababa" || c.LogLevel != slog.LevelDebug ||
-		c.AdminEmail != "admin@example.com" || c.AdminPassword != " spaces are kept " {
+		c.AdminEmail != "admin@example.com" || c.AdminPassword != " spaces are kept " ||
+		c.BaseURL != "https://tokenkitty.example.com" || !c.InsecureDev {
 		t.Errorf("config = %+v", c)
 	}
 }
@@ -57,6 +60,10 @@ func TestLoadErrors(t *testing.T) {
 		{"short secret key", map[string]string{"DATABASE_URL": "x", "TOKENKITTY_SECRET_KEY": "too-short"}, []string{"TOKENKITTY_SECRET_KEY", "32"}},
 		{"smtp without port", map[string]string{"DATABASE_URL": "x", "TOKENKITTY_SMTP_ADDR": "smtp.example.com", "TOKENKITTY_SMTP_FROM": "a@example.com"}, []string{"TOKENKITTY_SMTP_ADDR"}},
 		{"smtp without from", map[string]string{"DATABASE_URL": "x", "TOKENKITTY_SMTP_ADDR": "smtp.example.com:587"}, []string{"TOKENKITTY_SMTP_FROM"}},
+		{"base url without scheme", map[string]string{"DATABASE_URL": "x", "TOKENKITTY_BASE_URL": "tokenkitty.example.com"}, []string{"TOKENKITTY_BASE_URL"}},
+		{"base url with query", map[string]string{"DATABASE_URL": "x", "TOKENKITTY_BASE_URL": "https://tk.example.com/?a=1"}, []string{"TOKENKITTY_BASE_URL"}},
+		{"base url with password", map[string]string{"DATABASE_URL": "x", "TOKENKITTY_BASE_URL": "https://u:p@tk.example.com"}, []string{"TOKENKITTY_BASE_URL"}},
+		{"bad insecure flag", map[string]string{"DATABASE_URL": "x", "TOKENKITTY_INSECURE_DEV": "yes please"}, []string{"TOKENKITTY_INSECURE_DEV"}},
 		{"several at once", map[string]string{"TOKENKITTY_LOG_LEVEL": "loud"}, []string{"DATABASE_URL", "TOKENKITTY_LOG_LEVEL"}},
 	}
 	for _, tt := range tests {

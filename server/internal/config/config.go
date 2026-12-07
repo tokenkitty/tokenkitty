@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"net"
 	"net/mail"
+	"net/url"
 	"strings"
 	"time"
 	_ "time/tzdata" // IANA zone names work in minimal container images too
@@ -39,6 +40,12 @@ type Config struct {
 	// offered; TOKENKITTY_SMTP_USER, TOKENKITTY_SMTP_PASSWORD, TOKENKITTY_SMTP_FROM).
 	// Without SMTPAddr, email channels are unavailable.
 	SMTPAddr, SMTPUser, SMTPPassword, SMTPFrom string
+	// BaseURL is the dashboard's public address, e.g. https://tokenkitty.example.com
+	// (TOKENKITTY_BASE_URL). Alerts link to it, and OIDC sign-in needs it.
+	BaseURL string
+	// InsecureDev serves plain HTTP to other machines (TOKENKITTY_INSECURE_DEV=1).
+	// Only for test setups: tokens and passwords would cross the network unencrypted.
+	InsecureDev bool
 }
 
 // Load reads the configuration through getenv (os.Getenv in production).
@@ -63,6 +70,7 @@ func Load(getenv func(string) string) (Config, error) {
 		SMTPUser:      get("TOKENKITTY_SMTP_USER", ""),
 		SMTPPassword:  getenv("TOKENKITTY_SMTP_PASSWORD"),
 		SMTPFrom:      get("TOKENKITTY_SMTP_FROM", ""),
+		BaseURL:       strings.TrimRight(get("TOKENKITTY_BASE_URL", ""), "/"),
 	}
 
 	var errs []error
@@ -97,6 +105,19 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 		if _, err := mail.ParseAddress(c.SMTPFrom); err != nil {
 			errs = append(errs, errors.New("TOKENKITTY_SMTP_FROM must be an email address when TOKENKITTY_SMTP_ADDR is set"))
+		}
+	}
+	switch v := strings.ToLower(get("TOKENKITTY_INSECURE_DEV", "")); v {
+	case "", "0", "false":
+	case "1", "true":
+		c.InsecureDev = true
+	default:
+		errs = append(errs, errors.New("TOKENKITTY_INSECURE_DEV must be 1 or 0"))
+	}
+	if c.BaseURL != "" {
+		u, err := url.Parse(c.BaseURL)
+		if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Host == "" || u.RawQuery != "" || u.Fragment != "" || u.User != nil {
+			errs = append(errs, errors.New("TOKENKITTY_BASE_URL must be the dashboard's address, for example https://tokenkitty.example.com"))
 		}
 	}
 	return c, errors.Join(errs...)
