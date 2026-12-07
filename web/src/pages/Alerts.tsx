@@ -1,18 +1,9 @@
 import { type FormEvent, useState } from "react";
+import { Dialog, useAsk } from "../components/dialog";
 import { BellIcon, ChatIcon, FlameIcon, MailIcon, PlusIcon, WalletIcon, WebhookIcon } from "../components/icons";
-import {
-  buttonClass,
-  Card,
-  dangerLinkClass,
-  ErrorText,
-  Field,
-  inputClass,
-  Loading,
-  Notice,
-  PageHeader,
-  Pill,
-  primaryButtonClass,
-} from "../components/ui";
+import { Menu } from "../components/menu";
+import { useToast } from "../components/toast";
+import { Button, Card, ErrorText, Field, inputClass, Loading, Notice, PageHeader, Pill, Segmented } from "../components/ui";
 import {
   type Alert,
   alertStatus,
@@ -56,34 +47,21 @@ type Show = "all" | "budget_threshold" | "runaway_session";
 function History() {
   const history = useAlertHistory();
   const [show, setShow] = useState<Show>("all");
-  const filters: [Show, string][] = [
+  const filters: (readonly [Show, string])[] = [
     ["all", "All"],
     ["budget_threshold", "Budgets"],
     ["runaway_session", "Sessions"],
   ];
   return (
-    <Card
-      title="History"
-      action={
-        <div role="group" aria-label="Show" className="inline-flex rounded-md border border-(--border) p-0.5 text-xs">
-          {filters.map(([id, label]) => (
-            <button
-              key={id}
-              type="button"
-              aria-pressed={show === id}
-              onClick={() => setShow(id)}
-              className={`rounded px-2.5 py-1 ${show === id ? "bg-(--surface-2) font-medium text-(--ink)" : "text-(--muted) hover:text-(--ink)"}`}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-      }
-    >
+    <Card title="History" flush action={<Segmented label="Show" size="xs" value={show} onChange={setShow} options={filters} />}>
       {history.isPending ? (
-        <Loading />
+        <div className="px-5 pb-4">
+          <Loading rows={5} />
+        </div>
       ) : history.isError ? (
-        <ErrorText error={history.error} />
+        <div className="px-5 pb-4">
+          <ErrorText error={history.error} />
+        </div>
       ) : (
         <HistoryList alerts={history.data.filter((a) => show === "all" || a.kind === show)} />
       )}
@@ -104,9 +82,9 @@ function HistoryList({ alerts }: { alerts: Alert[] }) {
     );
   }
   return (
-    <ol className="-mx-4 divide-y divide-(--border)">
+    <ol className="divide-y divide-(--border) border-t border-(--border)">
       {alerts.map((a) => (
-        <li key={a.id} className={`flex gap-3 px-4 py-3 ${a.status === "superseded" ? "opacity-70" : ""}`}>
+        <li key={a.id} className={`flex gap-3 px-4 py-3.5 sm:px-5 ${a.status === "superseded" ? "opacity-70" : ""}`}>
           <span
             className={`mt-0.5 h-fit shrink-0 rounded-full p-2 ${a.kind === "runaway_session" ? "bg-(--warn-bg) text-(--warn-ink)" : "bg-(--accent-bg) text-(--accent)"}`}
           >
@@ -180,6 +158,7 @@ function RunawaySummary({ rule }: { rule: RunawayRule }) {
 
 function RunawayForm({ rule, channels }: { rule: RunawayRule; channels: Channel[] }) {
   const save = useSetRunawayRule();
+  const toast = useToast();
   const [usd, setUsd] = useState(rule.max_session_usd ?? "");
   const [rate, setRate] = useState(rule.max_tokens_per_hour ? String(rule.max_tokens_per_hour) : "");
   const [picked, setPicked] = useState<string[]>(rule.channels);
@@ -193,7 +172,10 @@ function RunawayForm({ rule, channels }: { rule: RunawayRule; channels: Channel[
       return;
     }
     setProblem("");
-    save.mutate({ max_session_usd: usd.trim() || null, max_tokens_per_hour: r ? Number(r) : null, channels: picked });
+    save.mutate(
+      { max_session_usd: usd.trim() || null, max_tokens_per_hour: r ? Number(r) : null, channels: picked },
+      { onSuccess: (res) => toast(res.rule.max_session_usd || res.rule.max_tokens_per_hour ? "Runaway rule saved" : "Runaway alerts turned off") },
+    );
   }
 
   return (
@@ -213,7 +195,13 @@ function RunawayForm({ rule, channels }: { rule: RunawayRule; channels: Channel[
           </div>
         </Field>
         <Field label="Tokens per hour">
-          <input className={`${inputClass} w-full`} inputMode="numeric" placeholder="No limit" value={rate} onChange={(e) => setRate(e.target.value)} />
+          <input
+            className={`${inputClass} w-full`}
+            inputMode="numeric"
+            placeholder="No limit"
+            value={rate}
+            onChange={(e) => setRate(e.target.value)}
+          />
         </Field>
       </div>
       <ChannelPicker channels={channels} picked={picked} onChange={setPicked} />
@@ -222,16 +210,9 @@ function RunawayForm({ rule, channels }: { rule: RunawayRule; channels: Channel[
           {problem || save.error?.message}
         </p>
       )}
-      <div className="flex items-center gap-3">
-        <button type="submit" className={primaryButtonClass} disabled={save.isPending}>
-          {save.isPending ? "Saving…" : "Save rule"}
-        </button>
-        {save.isSuccess && (
-          <span role="status" className="text-sm text-(--ok-ink)">
-            Saved
-          </span>
-        )}
-      </div>
+      <Button type="submit" variant="primary" disabled={save.isPending}>
+        {save.isPending ? "Saving…" : "Save rule"}
+      </Button>
     </form>
   );
 }
@@ -245,15 +226,17 @@ function ChannelsCard() {
     <Card
       title="Channels"
       action={
-        list.data?.secret_key_set && !adding ? (
-          <button type="button" className={`${buttonClass} inline-flex items-center gap-1 py-1 text-xs`} onClick={() => setAdding(true)}>
+        list.data?.secret_key_set ? (
+          <Button className="py-1 text-xs" onClick={() => setAdding(true)}>
             <PlusIcon className="h-3.5 w-3.5" />
             Add
-          </button>
+          </Button>
         ) : undefined
       }
     >
-      <p className="mb-3 text-sm text-(--muted)">Slack, a webhook of your own, or email. Addresses and secrets are stored encrypted and never shown again.</p>
+      <p className="mb-3 text-sm text-(--muted)">
+        Slack, a webhook of your own, or email. Addresses and secrets are stored encrypted and never shown again.
+      </p>
       {list.isPending ? (
         <Loading />
       ) : list.isError ? (
@@ -261,10 +244,14 @@ function ChannelsCard() {
       ) : (
         <div className="space-y-3">
           {!list.data.secret_key_set && (
-            <Notice>Set TOKENKITTY_SECRET_KEY on the server (at least 32 characters) to store channels. Their addresses are encrypted with it.</Notice>
+            <Notice>
+              Set TOKENKITTY_SECRET_KEY on the server (at least 32 characters) to store channels. Their addresses are encrypted with it.
+            </Notice>
           )}
-          {list.data.channels.length === 0 && !adding ? (
-            <p className="rounded-md bg-(--surface-2) px-3 py-4 text-center text-sm text-(--muted)">No channels yet. Alerts are kept in the history only.</p>
+          {list.data.channels.length === 0 ? (
+            <p className="rounded-md bg-(--surface-2) px-3 py-4 text-center text-sm text-(--muted)">
+              No channels yet. Alerts are kept in the history only.
+            </p>
           ) : (
             <ul className="-mx-4 divide-y divide-(--border)">
               {list.data.channels.map((c) => (
@@ -272,7 +259,7 @@ function ChannelsCard() {
               ))}
             </ul>
           )}
-          {adding && <NewChannel emailEnabled={list.data.email_enabled} onDone={() => setAdding(false)} />}
+          {adding && <NewChannel emailEnabled={list.data.email_enabled} onClose={() => setAdding(false)} />}
         </div>
       )}
     </Card>
@@ -282,48 +269,48 @@ function ChannelsCard() {
 function ChannelRow({ channel: c }: { channel: Channel }) {
   const test = useTestChannel();
   const remove = useDeleteChannel();
+  const { confirm } = useAsk();
+  const toast = useToast();
   const Icon = kindIcon[c.kind] ?? WebhookIcon;
+
+  function sendTest() {
+    test.mutate(c.id, {
+      onSuccess: (r) =>
+        r.ok ? toast(`Test alert sent to ${c.name}. Check that it arrived.`) : toast(`Test failed: ${r.message ?? "no details"}`, "error"),
+      onError: (e) => toast(e.message, "error"),
+    });
+  }
+
+  async function del() {
+    const ok = await confirm({
+      title: `Delete ${c.name}?`,
+      body: "Budgets and the runaway rule stop sending to it.",
+      confirmLabel: "Delete channel",
+      danger: true,
+    });
+    if (ok) remove.mutate(c.id, { onSuccess: () => toast(`${c.name} deleted`), onError: (e) => toast(e.message, "error") });
+  }
+
   return (
-    <li className="px-4 py-2.5">
-      <div className="flex items-center gap-3">
-        <span className="shrink-0 rounded-md bg-(--surface-2) p-1.5 text-(--ink-2)" title={channelKind(c.kind)}>
-          <Icon />
-        </span>
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-sm font-medium">{c.name}</p>
-          <p className="truncate text-xs text-(--muted)">{`${channelKind(c.kind)} · ${c.hint}`}</p>
-        </div>
-        <button type="button" className={`${buttonClass} py-1 text-xs`} disabled={test.isPending} onClick={() => test.mutate(c.id)}>
-          {test.isPending ? "Sending…" : "Test"}
-        </button>
-        <button
-          type="button"
-          className={`${dangerLinkClass} text-xs`}
-          disabled={remove.isPending}
-          aria-label={`Delete ${c.name}`}
-          onClick={() => {
-            if (window.confirm(`Delete ${c.name}? Budgets and the runaway rule stop sending to it.`)) remove.mutate(c.id);
-          }}
-        >
-          Delete
-        </button>
+    <li className="flex items-center gap-3 px-4 py-2.5">
+      <span className="shrink-0 rounded-lg bg-(--surface-2) p-1.5 text-(--ink-2)" title={channelKind(c.kind)}>
+        <Icon />
+      </span>
+      <div className="min-w-0 flex-1">
+        <p className="truncate text-sm font-medium">{c.name}</p>
+        <p className="truncate text-xs text-(--muted)">{`${channelKind(c.kind)} · ${c.hint}`}</p>
       </div>
-      {test.data && (
-        <p role="status" className={`mt-1.5 text-xs ${test.data.ok ? "text-(--ok-ink)" : "text-(--error-ink)"}`}>
-          {test.data.ok ? "Test alert sent. Check that it arrived." : `The test failed: ${test.data.message ?? "no details"}`}
-        </p>
-      )}
-      {(test.error ?? remove.error) && (
-        <p role="alert" className="mt-1.5 text-xs text-(--error-ink)">
-          {(test.error ?? remove.error)?.message}
-        </p>
-      )}
+      <Button className="py-1 text-xs" disabled={test.isPending} onClick={sendTest}>
+        {test.isPending ? "Sending…" : "Test"}
+      </Button>
+      <Menu label={`Actions for ${c.name}`} items={[{ label: "Delete", danger: true, disabled: remove.isPending, onSelect: () => void del() }]} />
     </li>
   );
 }
 
-function NewChannel({ emailEnabled, onDone }: { emailEnabled: boolean; onDone: () => void }) {
+function NewChannel({ emailEnabled, onClose }: { emailEnabled: boolean; onClose: () => void }) {
   const create = useCreateChannel();
+  const toast = useToast();
   const [kind, setKind] = useState<ChannelKind>("slack");
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
@@ -333,7 +320,15 @@ function NewChannel({ emailEnabled, onDone }: { emailEnabled: boolean; onDone: (
   function submit(e: FormEvent) {
     e.preventDefault();
     const target = kind === "email" ? { to: to.trim() } : kind === "webhook" && secret ? { url: url.trim(), secret } : { url: url.trim() };
-    create.mutate({ kind, name: name.trim(), ...target }, { onSuccess: onDone });
+    create.mutate(
+      { kind, name: name.trim(), ...target },
+      {
+        onSuccess: () => {
+          toast(`${name.trim()} added. Send a test to check it.`);
+          onClose();
+        },
+      },
+    );
   }
 
   const kinds: [ChannelKind, string][] = [
@@ -342,72 +337,94 @@ function NewChannel({ emailEnabled, onDone }: { emailEnabled: boolean; onDone: (
     ["email", "Email"],
   ];
   return (
-    <form onSubmit={submit} className="space-y-3 rounded-md border border-(--border) bg-(--page) p-3" aria-label="New channel">
-      <div role="radiogroup" aria-label="Kind" className="grid grid-cols-3 gap-1 rounded-md bg-(--surface-2) p-1 text-sm">
-        {kinds.map(([id, label]) => {
-          const Icon = kindIcon[id];
-          const disabled = id === "email" && !emailEnabled;
-          return (
-            <button
-              key={id}
-              type="button"
-              role="radio"
-              aria-checked={kind === id}
-              disabled={disabled}
-              title={disabled ? "Set TOKENKITTY_SMTP_ADDR and TOKENKITTY_SMTP_FROM on the server first" : undefined}
-              onClick={() => setKind(id)}
-              className={`inline-flex items-center justify-center gap-1.5 rounded px-2 py-1.5 disabled:opacity-40 ${kind === id ? "bg-(--surface) font-medium shadow-sm" : "text-(--ink-2) hover:text-(--ink)"}`}
-            >
-              <Icon className="h-3.5 w-3.5" />
-              {label}
-            </button>
-          );
-        })}
-      </div>
-      <Field label="Name">
-        <input className={`${inputClass} w-full`} required maxLength={100} placeholder="Engineering leads" value={name} onChange={(e) => setName(e.target.value)} />
-      </Field>
-      {kind === "email" ? (
-        <Field label="Recipients" hint="Up to 20 addresses, separated by commas.">
-          <input className={`${inputClass} w-full`} required placeholder="lead@example.com, cfo@example.com" value={to} onChange={(e) => setTo(e.target.value)} />
-        </Field>
-      ) : (
-        <Field
-          label={kind === "slack" ? "Incoming webhook URL" : "URL"}
-          hint={kind === "slack" ? "In Slack: Apps, Incoming Webhooks, Add to Slack, then copy the URL." : "An https URL. Each alert is a JSON POST."}
-        >
+    <Dialog
+      open
+      onClose={onClose}
+      title="Add a channel"
+      description="Where alerts are sent. The address is stored encrypted and never shown again."
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" type="submit" form="channel-form" disabled={create.isPending}>
+            {create.isPending ? "Adding…" : "Add channel"}
+          </Button>
+        </>
+      }
+    >
+      <form id="channel-form" onSubmit={submit} className="space-y-4" aria-label="New channel">
+        <div role="radiogroup" aria-label="Kind" className="grid grid-cols-3 gap-1 rounded-lg bg-(--surface-2) p-1 text-sm">
+          {kinds.map(([id, label]) => {
+            const Icon = kindIcon[id];
+            const disabled = id === "email" && !emailEnabled;
+            return (
+              <button
+                key={id}
+                type="button"
+                role="radio"
+                aria-checked={kind === id}
+                disabled={disabled}
+                title={disabled ? "Set TOKENKITTY_SMTP_ADDR and TOKENKITTY_SMTP_FROM on the server first" : undefined}
+                onClick={() => setKind(id)}
+                className={`inline-flex items-center justify-center gap-1.5 rounded px-2 py-1.5 disabled:opacity-40 ${kind === id ? "bg-(--surface) font-medium shadow-(--shadow-sm)" : "text-(--ink-2) hover:text-(--ink)"}`}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                {label}
+              </button>
+            );
+          })}
+        </div>
+        <Field label="Name">
           <input
             className={`${inputClass} w-full`}
-            type="password"
-            autoComplete="off"
             required
-            placeholder={kind === "slack" ? "https://hooks.slack.com/services/…" : "https://example.com/hooks/tokenkitty"}
-            value={url}
-            onChange={(e) => setUrl(e.target.value)}
+            maxLength={100}
+            placeholder="Engineering leads"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
           />
         </Field>
-      )}
-      {kind === "webhook" && (
-        <Field label="Signing secret (optional)" hint="Signs each request: X-Tokenkitty-Signature is sha256= and the HMAC-SHA256 of the body.">
-          <input className={`${inputClass} w-full`} type="password" autoComplete="off" value={secret} onChange={(e) => setSecret(e.target.value)} />
-        </Field>
-      )}
-      {!emailEnabled && kind !== "email" && (
-        <p className="text-xs text-(--muted)">Email needs TOKENKITTY_SMTP_ADDR and TOKENKITTY_SMTP_FROM on the server.</p>
-      )}
-      {create.error && (
-        <p role="alert" className="text-sm text-(--error-ink)">
-          {create.error.message}
-        </p>
-      )}
-      <div className="flex items-center gap-2">
-        <button type="submit" className={primaryButtonClass} disabled={create.isPending}>
-          {create.isPending ? "Adding…" : "Add channel"}
-        </button>
-        <button type="button" className={buttonClass} onClick={onDone}>
-          Cancel
-        </button>
-      </div>
-    </form>
+        {kind === "email" ? (
+          <Field label="Recipients" hint="Up to 20 addresses, separated by commas.">
+            <input
+              className={`${inputClass} w-full`}
+              required
+              placeholder="lead@example.com, cfo@example.com"
+              value={to}
+              onChange={(e) => setTo(e.target.value)}
+            />
+          </Field>
+        ) : (
+          <Field
+            label={kind === "slack" ? "Incoming webhook URL" : "URL"}
+            hint={
+              kind === "slack" ? "In Slack: Apps, Incoming Webhooks, Add to Slack, then copy the URL." : "An https URL. Each alert is a JSON POST."
+            }
+          >
+            <input
+              className={`${inputClass} w-full`}
+              type="password"
+              autoComplete="off"
+              required
+              placeholder={kind === "slack" ? "https://hooks.slack.com/services/…" : "https://example.com/hooks/tokenkitty"}
+              value={url}
+              onChange={(e) => setUrl(e.target.value)}
+            />
+          </Field>
+        )}
+        {kind === "webhook" && (
+          <Field label="Signing secret (optional)" hint="Signs each request: X-Tokenkitty-Signature is sha256= and the HMAC-SHA256 of the body.">
+            <input className={`${inputClass} w-full`} type="password" autoComplete="off" value={secret} onChange={(e) => setSecret(e.target.value)} />
+          </Field>
+        )}
+        {!emailEnabled && kind !== "email" && (
+          <p className="text-xs text-(--muted)">Email needs TOKENKITTY_SMTP_ADDR and TOKENKITTY_SMTP_FROM on the server.</p>
+        )}
+        {create.error && (
+          <p role="alert" className="text-sm text-(--error-ink)">
+            {create.error.message}
+          </p>
+        )}
+      </form>
+    </Dialog>
   );
 }

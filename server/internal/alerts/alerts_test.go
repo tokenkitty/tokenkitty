@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -28,6 +29,20 @@ func TestFormat(t *testing.T) {
 		if got := compact(in); got != want {
 			t.Errorf("compact(%d) = %s, want %s", in, got, want)
 		}
+	}
+}
+
+func TestBudgetWording(t *testing.T) {
+	st := store.BudgetStatus{Period: store.Period{Key: "2026-12-07", From: "2026-12-07", To: "2026-12-07"}, SpentUSD: "63.100000", Percent: 105.2}
+	person := store.Budget{ID: "b", Scope: store.ScopePerson, ScopeID: "p", ScopeLabel: "Ana Silva", Period: store.PeriodDay, AmountUSD: "60.00"}
+	c := budgetClaim(person, st, 100, "Acme")
+	if c.Title != "Ana Silva reached 100% of their daily budget" || c.Text != "$63.10 of $60.00 spent on 2026-12-07 (105.2%)." {
+		t.Errorf("person: %q %q", c.Title, c.Text)
+	}
+	team := store.Budget{ID: "b", Scope: store.ScopeTeam, ScopeLabel: "Web", Period: store.PeriodWeek, AmountUSD: "900.00"}
+	st.Period.Key = "2026-W50"
+	if c := budgetClaim(team, st, 80, "Acme"); c.Title != "Web reached 80% of its weekly budget" || !strings.HasPrefix(c.Text, "$63.10 of $900.00 spent in 2026-W50") {
+		t.Errorf("team: %q %q", c.Title, c.Text)
 	}
 }
 
@@ -138,7 +153,7 @@ func TestBudgetAlerts(t *testing.T) {
 		t.Error("every channel gets every alert")
 	}
 	m := snd.got[leads.ID][1]
-	if m.Event != store.AlertBudget || m.Text != "$85.00 of $100.00 spent in 2026-12 (85%). Real cost only: usage covered by a subscription or seat is not counted." ||
+	if m.Event != store.AlertBudget || m.Text != "$85.00 of $100.00 spent in 2026-12 (85%)." ||
 		m.Data["period_key"] != "2026-12" || m.Data["threshold"] != float64(80) || m.Data["budget_id"] != monthly.ID {
 		t.Errorf("80%% alert %+v", m)
 	}

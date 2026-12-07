@@ -1,21 +1,25 @@
 import { type FormEvent, useState } from "react";
-import { buttonClass, Card, Empty, ErrorText, inputClass, Loading } from "../components/ui";
+import { Dialog, useAsk } from "../components/dialog";
+import { PlusIcon } from "../components/icons";
+import { Menu, Tabs } from "../components/menu";
+import { useToast } from "../components/toast";
+import { Button, Card, Empty, ErrorText, Field, inputClass, Loading, Notice, PageHeader, Pill, Segmented, Select, table } from "../components/ui";
 import {
   type Actor,
   actorKind,
   type Person,
   suggestName,
   type Team,
+  timeZones,
   useActors,
   useCreatePerson,
   useCreateTeam,
   useDeletePerson,
   useDeleteTeam,
-  timeZones,
   useMapActor,
   useOrg,
-  useSetTimeZone,
   usePeople,
+  useSetTimeZone,
   useTeams,
   useUpdatePerson,
   useUpdateTeam,
@@ -33,104 +37,154 @@ const tabs: { id: ManageTab; label: string }[] = [
   { id: "organization", label: "Organization" },
 ];
 
-/** People, teams and unassigned actors (admins only). */
+/** People, teams, unassigned actors, integrations and organization settings (admins only). */
 export default function Manage({ tab, onTab }: { tab: ManageTab; onTab: (t: ManageTab) => void }) {
   return (
-    <div className="space-y-4">
-      <div role="tablist" aria-label="Manage" className="flex gap-1">
-        {tabs.map((t) => (
-          <button
-            key={t.id}
-            role="tab"
-            type="button"
-            aria-selected={tab === t.id}
-            onClick={() => onTab(t.id)}
-            className={`rounded-md px-3 py-1.5 text-sm ${tab === t.id ? "bg-(--surface-2) font-medium" : "text-(--ink-2) hover:text-(--ink)"}`}
-          >
-            {t.label}
-          </button>
-        ))}
+    <div className="space-y-5">
+      <PageHeader title="Manage" description="Who is who, how usage is attributed, and where it comes from. Changes apply to past reports at once." />
+      <Tabs label="Manage" tabs={tabs} value={tab} onChange={onTab} />
+      <div role="tabpanel" aria-label={tabs.find((t) => t.id === tab)?.label}>
+        {tab === "people" && <PeopleTab />}
+        {tab === "teams" && <TeamsTab />}
+        {tab === "unassigned" && <UnassignedTab />}
+        {tab === "integrations" && <IntegrationsTab />}
+        {tab === "organization" && <OrganizationTab />}
       </div>
-      {tab === "people" && <PeopleTab />}
-      {tab === "teams" && <TeamsTab />}
-      {tab === "unassigned" && <UnassignedTab />}
-      {tab === "integrations" && <IntegrationsTab />}
-      {tab === "organization" && <OrganizationTab />}
     </div>
   );
 }
 
-function MutationError({ error }: { error: unknown }) {
+function message(err: unknown): string {
+  return err instanceof Error ? err.message : "The change failed.";
+}
+
+function FormError({ error }: { error: unknown }) {
   if (!error) return null;
   return (
     <p role="alert" className="text-sm text-(--error-ink)">
-      {error instanceof Error ? error.message : "The change failed."}
+      {message(error)}
     </p>
   );
 }
 
-function TeamSelect({ teams, value, onChange, label }: { teams: Team[]; value: string; onChange: (v: string) => void; label: string }) {
+function TeamSelect({
+  teams,
+  value,
+  onChange,
+  label,
+  className = "",
+}: {
+  teams: Team[];
+  value: string;
+  onChange: (v: string) => void;
+  label: string;
+  className?: string;
+}) {
   return (
-    <select aria-label={label} className={inputClass} value={value} onChange={(e) => onChange(e.target.value)}>
+    <Select aria-label={label} className={className} value={value} onChange={(e) => onChange(e.target.value)}>
       <option value="">No team</option>
       {teams.map((t) => (
         <option key={t.id} value={t.id}>
           {t.name}
         </option>
       ))}
-    </select>
+    </Select>
+  );
+}
+
+function PersonDialog({ person, teams, open, onClose }: { person?: Person; teams: Team[]; open: boolean; onClose: () => void }) {
+  const create = useCreatePerson();
+  const update = useUpdatePerson();
+  const toast = useToast();
+  const [name, setName] = useState(person?.display_name ?? "");
+  const [email, setEmail] = useState(person?.primary_email ?? "");
+  const [team, setTeam] = useState(person?.team_id ?? "");
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    const change = { display_name: name.trim(), primary_email: email.trim() || null, team_id: team || null };
+    const done = () => {
+      toast(person ? `${change.display_name} saved` : `${change.display_name} added`);
+      onClose();
+    };
+    if (person) update.mutate({ id: person.id, change }, { onSuccess: done });
+    else create.mutate(change, { onSuccess: done });
+  }
+
+  const pending = create.isPending || update.isPending;
+  return (
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={person ? `Edit ${person.display_name}` : "Add a person"}
+      description={person ? undefined : "Devices that enroll with this email link to the person automatically."}
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" type="submit" form="person-form" disabled={pending}>
+            {pending ? "Saving…" : person ? "Save" : "Add person"}
+          </Button>
+        </>
+      }
+    >
+      <form id="person-form" onSubmit={submit} className="space-y-4">
+        <Field label="Name">
+          <input required maxLength={200} className={`${inputClass} w-full`} value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label="Email" hint="Optional. Used to match devices, vendor accounts and GitHub.">
+          <input type="email" className={`${inputClass} w-full`} value={email} onChange={(e) => setEmail(e.target.value)} />
+        </Field>
+        <Field label="Team">
+          <TeamSelect teams={teams} value={team} onChange={setTeam} label="Team" className="w-full" />
+        </Field>
+        <FormError error={create.error ?? update.error} />
+      </form>
+    </Dialog>
   );
 }
 
 function PeopleTab() {
   const people = usePeople();
   const teams = useTeams();
-  const create = useCreatePerson();
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [team, setTeam] = useState("");
-
-  function add(e: FormEvent) {
-    e.preventDefault();
-    create.mutate(
-      { display_name: name, primary_email: email || null, team_id: team || null },
-      {
-        onSuccess: () => {
-          setName("");
-          setEmail("");
-        },
-      },
-    );
-  }
+  const [adding, setAdding] = useState(false);
 
   return (
-    <Card title="People">
-      <form onSubmit={add} className="mb-4 flex flex-wrap items-center gap-2" aria-label="Add a person">
-        <input aria-label="Name" required placeholder="Name" className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />
-        <input aria-label="Email" type="email" placeholder="Email (optional)" className={inputClass} value={email} onChange={(e) => setEmail(e.target.value)} />
-        <TeamSelect teams={teams.data ?? []} value={team} onChange={setTeam} label="Team" />
-        <button type="submit" className={buttonClass} disabled={create.isPending}>
+    <Card
+      flush
+      title="People"
+      description="Everyone whose usage is reported. Moving someone to another team moves their history with them."
+      action={
+        <Button variant="primary" onClick={() => setAdding(true)}>
+          <PlusIcon />
           Add person
-        </button>
-        <MutationError error={create.error} />
-      </form>
+        </Button>
+      }
+    >
+      {adding && <PersonDialog teams={teams.data ?? []} open onClose={() => setAdding(false)} />}
       {people.isPending ? (
-        <Loading />
+        <div className="px-5 pb-4">
+          <Loading />
+        </div>
       ) : people.isError ? (
-        <ErrorText error={people.error} />
+        <div className="px-5 pb-4">
+          <ErrorText error={people.error} />
+        </div>
       ) : people.data.length === 0 ? (
-        <Empty>No people yet. Enrolling a device adds its owner automatically.</Empty>
+        <Empty title="No people yet">Enrolling a device adds its owner automatically, or add someone here.</Empty>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-sm">
+        <div className={table.wrap}>
+          <table className={`${table.table} min-w-[640px]`}>
             <thead>
-              <tr className="border-b border-(--border) text-left text-xs text-(--muted)">
-                <th className="py-2 pr-3 font-medium">Name</th>
-                <th className="py-2 pr-3 font-medium">Email</th>
-                <th className="py-2 pr-3 font-medium">Team</th>
-                <th className="py-2 pr-3 text-right font-medium">Linked</th>
-                <th className="py-2 pr-3 font-medium">Active</th>
-                <th className="py-2 font-medium" />
+              <tr className={table.headRow}>
+                <th className={table.th}>Name</th>
+                <th className={table.th}>Team</th>
+                <th className={`${table.th} ${table.num}`} title="Devices, emails and keys linked to this person">
+                  Linked
+                </th>
+                <th className={table.th}>Status</th>
+                <th className={`${table.th} w-12`}>
+                  <span className="sr-only">Actions</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -148,235 +202,245 @@ function PeopleTab() {
 function PersonRow({ person, teams }: { person: Person; teams: Team[] }) {
   const update = useUpdatePerson();
   const remove = useDeletePerson();
+  const { confirm } = useAsk();
+  const toast = useToast();
   const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(person.display_name);
-  const [email, setEmail] = useState(person.primary_email ?? "");
-
-  function save(e: FormEvent) {
-    e.preventDefault();
-    update.mutate({ id: person.id, change: { display_name: name, primary_email: email || null } }, { onSuccess: () => setEditing(false) });
-  }
+  const fail = (e: unknown) => toast(message(e), "error");
 
   return (
-    <tr className="border-b border-(--border) align-top last:border-0">
-      {editing ? (
-        <td colSpan={2} className="py-2 pr-3">
-          <form onSubmit={save} className="flex flex-wrap gap-2" aria-label={`Edit ${person.display_name}`}>
-            <input aria-label="Name" required className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />
-            <input aria-label="Email" type="email" className={inputClass} value={email} onChange={(e) => setEmail(e.target.value)} />
-            <button type="submit" className={buttonClass} disabled={update.isPending}>
-              Save
-            </button>
-            <button type="button" className={buttonClass} onClick={() => setEditing(false)}>
-              Cancel
-            </button>
-          </form>
-        </td>
-      ) : (
-        <>
-          <td className="py-2 pr-3">{person.display_name}</td>
-          <td className="py-2 pr-3 text-(--ink-2)">{person.primary_email ?? "–"}</td>
-        </>
-      )}
-      <td className="py-2 pr-3">
+    <tr className={table.row}>
+      <td className={table.td}>
+        <p className="font-medium">{person.display_name}</p>
+        <p className="text-xs text-(--muted)">{person.primary_email ?? "No email"}</p>
+        {editing && <PersonDialog person={person} teams={teams} open onClose={() => setEditing(false)} />}
+      </td>
+      <td className={table.td}>
         <TeamSelect
           teams={teams}
           value={person.team_id ?? ""}
           label={`Team of ${person.display_name}`}
-          onChange={(v) => update.mutate({ id: person.id, change: { team_id: v || null } })}
+          onChange={(v) => update.mutate({ id: person.id, change: { team_id: v || null } }, { onError: fail })}
         />
       </td>
-      <td className="py-2 pr-3 text-right text-(--ink-2)" title="Devices, emails and keys linked to this person">
-        {person.actors}
+      <td className={`${table.td} ${table.num} text-(--ink-2)`}>{person.actors}</td>
+      <td className={table.td}>
+        <Pill tone={person.active ? "ok" : "neutral"}>{person.active ? "Active" : "Inactive"}</Pill>
       </td>
-      <td className="py-2 pr-3">
-        <input
-          type="checkbox"
-          aria-label={`${person.display_name} is active`}
-          checked={person.active}
-          onChange={(e) => update.mutate({ id: person.id, change: { active: e.target.checked } })}
+      <td className={`${table.td} text-right`}>
+        <Menu
+          label={`Actions for ${person.display_name}`}
+          items={[
+            { label: "Edit", onSelect: () => setEditing(true) },
+            {
+              label: person.active ? "Mark inactive" : "Mark active",
+              onSelect: () => update.mutate({ id: person.id, change: { active: !person.active } }, { onError: fail }),
+            },
+            {
+              label: "Delete",
+              danger: true,
+              onSelect: async () => {
+                const ok = await confirm({
+                  title: `Delete ${person.display_name}?`,
+                  body: "Their devices, emails and keys become unassigned. No usage is lost.",
+                  confirmLabel: "Delete",
+                  danger: true,
+                });
+                if (ok) remove.mutate(person.id, { onSuccess: () => toast(`${person.display_name} deleted`), onError: fail });
+              },
+            },
+          ]}
         />
-      </td>
-      <td className="py-2 text-right whitespace-nowrap">
-        {!editing && (
-          <button type="button" className="mr-3 text-(--accent) hover:underline" onClick={() => setEditing(true)}>
-            Edit
-          </button>
-        )}
-        <button
-          type="button"
-          className="text-(--error-ink) hover:underline"
-          onClick={() => {
-            if (window.confirm(`Delete ${person.display_name}? Their devices and keys become unassigned; no usage is lost.`)) remove.mutate(person.id);
-          }}
-        >
-          Delete
-        </button>
-        <MutationError error={update.error ?? remove.error} />
       </td>
     </tr>
   );
 }
 
-function TeamsTab() {
-  const teams = useTeams();
+function TeamDialog({ team, open, onClose }: { team?: Team; open: boolean; onClose: () => void }) {
   const create = useCreateTeam();
-  const [name, setName] = useState("");
-  const [costCenter, setCostCenter] = useState("");
+  const update = useUpdateTeam();
+  const toast = useToast();
+  const [name, setName] = useState(team?.name ?? "");
+  const [costCenter, setCostCenter] = useState(team?.cost_center ?? "");
 
-  function add(e: FormEvent) {
+  function submit(e: FormEvent) {
     e.preventDefault();
-    create.mutate(
-      { name, cost_center: costCenter || null },
-      {
-        onSuccess: () => {
-          setName("");
-          setCostCenter("");
-        },
-      },
-    );
+    const change = { name: name.trim(), cost_center: costCenter.trim() || null };
+    const done = () => {
+      toast(team ? `${change.name} saved` : `${change.name} added`);
+      onClose();
+    };
+    if (team) update.mutate({ id: team.id, change }, { onSuccess: done });
+    else create.mutate(change, { onSuccess: done });
   }
 
+  const pending = create.isPending || update.isPending;
   return (
-    <Card title="Teams">
-      <form onSubmit={add} className="mb-4 flex flex-wrap items-center gap-2" aria-label="Add a team">
-        <input aria-label="Team name" required placeholder="Team name" className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />
-        <input
-          aria-label="Cost center"
-          placeholder="Cost center (optional)"
-          className={inputClass}
-          value={costCenter}
-          onChange={(e) => setCostCenter(e.target.value)}
-        />
-        <button type="submit" className={buttonClass} disabled={create.isPending}>
-          Add team
-        </button>
-        <MutationError error={create.error} />
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={team ? `Edit ${team.name}` : "Add a team"}
+      size="sm"
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="primary" type="submit" form="team-form" disabled={pending}>
+            {pending ? "Saving…" : team ? "Save" : "Add team"}
+          </Button>
+        </>
+      }
+    >
+      <form id="team-form" onSubmit={submit} className="space-y-4">
+        <Field label="Team name">
+          <input required maxLength={200} className={`${inputClass} w-full`} value={name} onChange={(e) => setName(e.target.value)} />
+        </Field>
+        <Field label="Cost center" hint="Optional. Shown in exports for finance.">
+          <input className={`${inputClass} w-full`} value={costCenter} onChange={(e) => setCostCenter(e.target.value)} />
+        </Field>
+        <FormError error={create.error ?? update.error} />
       </form>
+    </Dialog>
+  );
+}
+
+function TeamsTab() {
+  const teams = useTeams();
+  const [adding, setAdding] = useState(false);
+  return (
+    <Card
+      flush
+      title="Teams"
+      description="Teams group people in reports and budgets."
+      action={
+        <Button variant="primary" onClick={() => setAdding(true)}>
+          <PlusIcon />
+          Add team
+        </Button>
+      }
+    >
+      {adding && <TeamDialog open onClose={() => setAdding(false)} />}
       {teams.isPending ? (
-        <Loading />
+        <div className="px-5 pb-4">
+          <Loading />
+        </div>
       ) : teams.isError ? (
-        <ErrorText error={teams.error} />
+        <div className="px-5 pb-4">
+          <ErrorText error={teams.error} />
+        </div>
       ) : teams.data.length === 0 ? (
-        <Empty>No teams yet. Teams group people in reports; people keep their history when they move.</Empty>
+        <Empty title="No teams yet">Add a team, then pick it for people on the People tab.</Empty>
       ) : (
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="border-b border-(--border) text-left text-xs text-(--muted)">
-              <th className="py-2 pr-3 font-medium">Team</th>
-              <th className="py-2 pr-3 font-medium">Cost center</th>
-              <th className="py-2 pr-3 text-right font-medium">People</th>
-              <th className="py-2 font-medium" />
-            </tr>
-          </thead>
-          <tbody>
-            {teams.data.map((t) => (
-              <TeamRow key={t.id} team={t} />
-            ))}
-          </tbody>
-        </table>
+        <div className={table.wrap}>
+          <table className={table.table}>
+            <thead>
+              <tr className={table.headRow}>
+                <th className={table.th}>Team</th>
+                <th className={table.th}>Cost center</th>
+                <th className={`${table.th} ${table.num}`}>People</th>
+                <th className={`${table.th} w-12`}>
+                  <span className="sr-only">Actions</span>
+                </th>
+              </tr>
+            </thead>
+            <tbody>
+              {teams.data.map((t) => (
+                <TeamRow key={t.id} team={t} />
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
     </Card>
   );
 }
 
 function TeamRow({ team }: { team: Team }) {
-  const update = useUpdateTeam();
   const remove = useDeleteTeam();
+  const { confirm } = useAsk();
+  const toast = useToast();
   const [editing, setEditing] = useState(false);
-  const [name, setName] = useState(team.name);
-  const [costCenter, setCostCenter] = useState(team.cost_center ?? "");
-
   return (
-    <tr className="border-b border-(--border) last:border-0">
-      {editing ? (
-        <td colSpan={2} className="py-2 pr-3">
-          <form
-            className="flex flex-wrap gap-2"
-            aria-label={`Edit ${team.name}`}
-            onSubmit={(e) => {
-              e.preventDefault();
-              update.mutate({ id: team.id, change: { name, cost_center: costCenter || null } }, { onSuccess: () => setEditing(false) });
-            }}
-          >
-            <input aria-label="Team name" required className={inputClass} value={name} onChange={(e) => setName(e.target.value)} />
-            <input aria-label="Cost center" className={inputClass} value={costCenter} onChange={(e) => setCostCenter(e.target.value)} />
-            <button type="submit" className={buttonClass}>
-              Save
-            </button>
-            <button type="button" className={buttonClass} onClick={() => setEditing(false)}>
-              Cancel
-            </button>
-          </form>
-        </td>
-      ) : (
-        <>
-          <td className="py-2 pr-3">{team.name}</td>
-          <td className="py-2 pr-3 text-(--ink-2)">{team.cost_center ?? "–"}</td>
-        </>
-      )}
-      <td className="py-2 pr-3 text-right text-(--ink-2)">{team.people}</td>
-      <td className="py-2 text-right whitespace-nowrap">
-        {!editing && (
-          <button type="button" className="mr-3 text-(--accent) hover:underline" onClick={() => setEditing(true)}>
-            Edit
-          </button>
-        )}
-        <button
-          type="button"
-          className="text-(--error-ink) hover:underline"
-          onClick={() => {
-            if (window.confirm(`Delete the team ${team.name}? Its people stay, with no team.`)) remove.mutate(team.id);
-          }}
-        >
-          Delete
-        </button>
-        <MutationError error={update.error ?? remove.error} />
+    <tr className={table.row}>
+      <td className={`${table.td} font-medium`}>
+        {team.name}
+        {editing && <TeamDialog team={team} open onClose={() => setEditing(false)} />}
+      </td>
+      <td className={`${table.td} text-(--ink-2)`}>{team.cost_center ?? "–"}</td>
+      <td className={`${table.td} ${table.num} text-(--ink-2)`}>{team.people}</td>
+      <td className={`${table.td} text-right`}>
+        <Menu
+          label={`Actions for ${team.name}`}
+          items={[
+            { label: "Edit", onSelect: () => setEditing(true) },
+            {
+              label: "Delete",
+              danger: true,
+              onSelect: async () => {
+                const ok = await confirm({
+                  title: `Delete the team ${team.name}?`,
+                  body: "Its people stay, with no team.",
+                  confirmLabel: "Delete",
+                  danger: true,
+                });
+                if (ok) remove.mutate(team.id, { onSuccess: () => toast(`${team.name} deleted`), onError: (e) => toast(message(e), "error") });
+              },
+            },
+          ]}
+        />
       </td>
     </tr>
   );
 }
 
 function UnassignedTab() {
-  const [all, setAll] = useState(false);
+  const [show, setShow] = useState<"unassigned" | "all">("unassigned");
+  const all = show === "all";
   const actors = useActors(!all);
   const people = usePeople();
   const flagged = actors.data?.filter((a) => a.possible_double_count && !a.person_id).length ?? 0;
 
   return (
     <Card
+      flush
       title={all ? "All devices, emails and keys" : "Unassigned devices, emails and keys"}
+      description="Usage from an unassigned item counts in totals but under no person. Linking it moves its whole history to that person at once."
       action={
-        <label className="flex items-center gap-2 text-sm text-(--ink-2)">
-          <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />
-          Show linked ones too
-        </label>
+        <Segmented
+          label="Show"
+          size="xs"
+          value={show}
+          onChange={setShow}
+          options={[
+            ["unassigned", "Unassigned"],
+            ["all", "All"],
+          ]}
+        />
       }
     >
-      <p className="mb-3 text-sm text-(--muted)">
-        Usage from an unassigned item counts in totals but under no person. Linking it moves its whole history to that person at once.
-      </p>
       {flagged > 0 && (
-        <p role="status" className="mb-3 rounded-md bg-(--warn-bg) px-3 py-2 text-sm text-(--warn-ink)">
-          <span aria-hidden="true">⚠ </span>
-          {`${flagged} ${flagged === 1 ? "item has" : "items have"} vendor API spend on the same tool and day as someone's local usage. It may be counted twice until linked to that person.`}
-        </p>
+        <div className="px-4 pb-3 sm:px-5">
+          <Notice>{`${flagged} ${flagged === 1 ? "item has" : "items have"} vendor API spend on the same tool and day as someone's local usage. It may be counted twice until linked to that person.`}</Notice>
+        </div>
       )}
       {actors.isPending ? (
-        <Loading />
+        <div className="px-5 pb-4">
+          <Loading />
+        </div>
       ) : actors.isError ? (
-        <ErrorText error={actors.error} />
+        <div className="px-5 pb-4">
+          <ErrorText error={actors.error} />
+        </div>
       ) : actors.data.length === 0 ? (
-        <Empty>{all ? "Nothing has been seen yet." : "Everything is linked to a person."}</Empty>
+        <Empty title={all ? "Nothing seen yet" : "All linked"}>
+          {all ? "Devices, emails and keys appear here once they report usage." : "Everything is linked to a person."}
+        </Empty>
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[640px] text-sm">
+        <div className={table.wrap}>
+          <table className={`${table.table} min-w-[640px]`}>
             <thead>
-              <tr className="border-b border-(--border) text-left text-xs text-(--muted)">
-                <th className="py-2 pr-3 font-medium">Kind</th>
-                <th className="py-2 pr-3 font-medium">Identifier</th>
-                <th className="py-2 pr-3 font-medium">Last used</th>
-                <th className="py-2 font-medium">Person</th>
+              <tr className={table.headRow}>
+                <th className={table.th}>Identifier</th>
+                <th className={table.th}>Last used</th>
+                <th className={table.th}>Person</th>
               </tr>
             </thead>
             <tbody>
@@ -394,37 +458,51 @@ function UnassignedTab() {
 function ActorRow({ actor, people }: { actor: Actor; people: Person[] }) {
   const map = useMapActor();
   const create = useCreatePerson();
-  const suggested = suggestName(actor);
+  const { prompt } = useAsk();
+  const toast = useToast();
+  const fail = (e: unknown) => toast(message(e), "error");
 
-  function newPerson() {
-    const name = window.prompt("Name of the new person", suggested);
+  async function newPerson() {
+    const name = await prompt({
+      title: "New person",
+      body: `Create a person and link ${actor.value} to them.`,
+      label: "Name",
+      initial: suggestName(actor),
+      confirmLabel: "Create and link",
+    });
     if (!name) return;
     create.mutate(
       { display_name: name, primary_email: actor.kind === "email" ? actor.value : null },
-      { onSuccess: (r) => map.mutate({ id: actor.id, personId: r.person.id }) },
+      {
+        onSuccess: (r) => map.mutate({ id: actor.id, personId: r.person.id }, { onSuccess: () => toast(`Linked to ${name}`), onError: fail }),
+        onError: fail,
+      },
     );
   }
 
   return (
-    <tr className="border-b border-(--border) align-top last:border-0">
-      <td className="py-2 pr-3 whitespace-nowrap">{actorKind(actor)}</td>
-      <td className="max-w-80 py-2 pr-3">
-        <span className="block truncate" title={actor.value}>
+    <tr className={table.row}>
+      <td className={`${table.td} max-w-96`}>
+        <p className="truncate font-medium" title={actor.value}>
           {actor.value}
-        </span>
-        {actor.possible_double_count && !actor.person_id && (
-          <span className="mt-1 inline-block rounded bg-(--warn-bg) px-1.5 py-0.5 text-xs text-(--warn-ink)">Possible double count</span>
-        )}
+        </p>
+        <p className="flex flex-wrap items-center gap-2 text-xs text-(--muted)">
+          {actorKind(actor)}
+          {actor.possible_double_count && !actor.person_id && <Pill tone="warn">Possible double count</Pill>}
+        </p>
       </td>
-      <td className="py-2 pr-3 whitespace-nowrap text-(--ink-2)">{actor.last_used_on ? formatDay(actor.last_used_on) : "Never"}</td>
-      <td className="py-2">
+      <td className={`${table.td} whitespace-nowrap text-(--ink-2)`}>{actor.last_used_on ? formatDay(actor.last_used_on) : "Never"}</td>
+      <td className={table.td}>
         <span className="flex flex-wrap items-center gap-2">
-          <select
+          <Select
             aria-label={`Person for ${actor.value}`}
-            className={inputClass}
             value={actor.person_id ?? ""}
             disabled={map.isPending}
-            onChange={(e) => map.mutate({ id: actor.id, personId: e.target.value || null })}
+            onChange={(e) => {
+              const id = e.target.value || null;
+              const who = people.find((p) => p.id === id)?.display_name;
+              map.mutate({ id: actor.id, personId: id }, { onSuccess: () => toast(who ? `Linked to ${who}` : "Unlinked"), onError: fail });
+            }}
           >
             <option value="">Unassigned</option>
             {people.map((p) => (
@@ -432,14 +510,13 @@ function ActorRow({ actor, people }: { actor: Actor; people: Person[] }) {
                 {p.display_name}
               </option>
             ))}
-          </select>
+          </Select>
           {!actor.person_id && (
-            <button type="button" className="text-sm text-(--accent) hover:underline" onClick={newPerson}>
+            <button type="button" className="text-sm font-medium text-(--accent) hover:underline" onClick={() => void newPerson()}>
               New person
             </button>
           )}
         </span>
-        <MutationError error={map.error ?? create.error} />
       </td>
     </tr>
   );
@@ -448,6 +525,8 @@ function ActorRow({ actor, people }: { actor: Actor; people: Person[] }) {
 function OrganizationTab() {
   const org = useOrg();
   const change = useSetTimeZone();
+  const { confirm } = useAsk();
+  const toast = useToast();
   const [zone, setZone] = useState<string | null>(null);
 
   if (org.isPending) return <Loading />;
@@ -455,52 +534,63 @@ function OrganizationTab() {
   const current = org.data.reporting_tz;
   const chosen = zone ?? current;
 
-  function save(e: FormEvent) {
+  async function save(e: FormEvent) {
     e.preventDefault();
     if (chosen === current) return;
-    const ok = window.confirm(
-      `Count days, weeks and months in ${chosen} instead of ${current}? ` +
-        "Daily totals are rebuilt from the raw usage still kept (90 days by default). Older days keep their current boundaries and the dashboard marks them.",
-    );
-    if (ok) change.mutate(chosen, { onSuccess: () => setZone(null) });
+    const ok = await confirm({
+      title: `Count days in ${chosen}?`,
+      body: `Daily totals are rebuilt from the raw usage still kept (90 days by default), counted in ${chosen} instead of ${current}. Older days keep their current boundaries, and reports that include them say so.`,
+      confirmLabel: "Change time zone",
+    });
+    if (ok)
+      change.mutate(chosen, {
+        onSuccess: () => {
+          setZone(null);
+          toast(`Reports now count days in ${chosen}`);
+        },
+      });
   }
 
   const rebuild = change.data?.rebuild;
   return (
-    <Card title="Organization">
-      <dl className="mb-4 grid grid-cols-[max-content_1fr] gap-x-6 gap-y-1 text-sm">
+    <Card title="Organization" description="Settings that apply to every report and budget.">
+      <dl className="mb-5 grid grid-cols-[max-content_1fr] gap-x-8 gap-y-2 text-sm">
         <dt className="text-(--muted)">Name</dt>
-        <dd>{org.data.name}</dd>
+        <dd className="font-medium">{org.data.name}</dd>
         <dt className="text-(--muted)">Reporting time zone</dt>
-        <dd>{current}</dd>
+        <dd className="font-medium">{current}</dd>
       </dl>
-      <form onSubmit={save} className="flex flex-wrap items-center gap-2" aria-label="Change the reporting time zone">
-        <select aria-label="Reporting time zone" className={inputClass} value={chosen} onChange={(e) => setZone(e.target.value)}>
-          {timeZones(current).map((z) => (
-            <option key={z} value={z}>
-              {z}
-            </option>
-          ))}
-        </select>
-        <button type="submit" className={buttonClass} disabled={chosen === current || change.isPending}>
-          {change.isPending ? "Rebuilding…" : "Change time zone"}
-        </button>
-        <MutationError error={change.error} />
+      <form onSubmit={(e) => void save(e)} className="space-y-3" aria-label="Change the reporting time zone">
+        <Field
+          label="Reporting time zone"
+          hint="Days, ISO weeks and months in every report and budget are counted in this time zone, for everyone, whatever their own time zone is."
+        >
+          <span className="flex flex-wrap items-center gap-2">
+            <Select aria-label="Reporting time zone" value={chosen} onChange={(e) => setZone(e.target.value)}>
+              {timeZones(current).map((z) => (
+                <option key={z} value={z}>
+                  {z}
+                </option>
+              ))}
+            </Select>
+            <Button type="submit" variant="primary" disabled={chosen === current || change.isPending}>
+              {change.isPending ? "Rebuilding…" : "Change time zone"}
+            </Button>
+          </span>
+        </Field>
+        <FormError error={change.error} />
       </form>
-      <p className="mt-3 text-sm text-(--muted)">
-        Days, ISO weeks and months in every report and budget are counted in this time zone, for everyone, whatever their own time zone is.
-      </p>
       {rebuild?.changed && (
-        <p role="status" className="mt-3 text-sm text-(--ink-2)">
+        <p role="status" className="mt-4 text-sm text-(--ink-2)">
           {rebuild.rebuilt_from
             ? `Done: ${rebuild.rows} daily rows rebuilt, counted in the new time zone from ${formatDate(rebuild.rebuilt_from)} on.`
             : "Done. There was no usage to rebuild."}
         </p>
       )}
       {org.data.rollup_rebuilt_from && (
-        <p className="mt-3 text-sm text-(--muted)">
-          {`Days before ${formatDate(org.data.rollup_rebuilt_from)} keep the boundaries of an earlier time zone; reports that include them say so.`}
-        </p>
+        <div className="mt-4">
+          <Notice tone="info">{`Days before ${formatDate(org.data.rollup_rebuilt_from)} keep the boundaries of an earlier time zone; reports that include them say so.`}</Notice>
+        </div>
       )}
     </Card>
   );

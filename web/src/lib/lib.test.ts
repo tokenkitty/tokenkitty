@@ -216,4 +216,9 @@ describe("alerts", () => {
     expect(formatAgo("2026-12-06T12:00:00Z", now)).toBe("yesterday");
     expect(formatAgo("2026-11-01T12:00:00Z", now)).toBe("Nov 1, 2026");
   });
+
+  it("names unassigned people by their kind", () => {
+    expect(rowLabel("person", "a1", "Unassigned api_key anthropic:key-ci-7")).toBe("Unassigned API key: anthropic:key-ci-7");
+    expect(rowLabel("person", "a2", "Ana Silva")).toBe("Ana Silva");
+  });
 });
