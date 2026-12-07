@@ -1,7 +1,7 @@
 import { useState } from "react";
 import BreakdownTable from "../components/BreakdownTable";
 import TrendChart from "../components/TrendChart";
-import { Card, ErrorText, Loading, Notice } from "../components/ui";
+import { Card, ErrorText, Loading, Notice, Segmented, Skeleton } from "../components/ui";
 import type { Breakdown, Summary, Timeseries } from "../lib/api";
 import { daysBetween, effectiveRange, type Filters, withList } from "../lib/filters";
 import { formatChange, formatCount, formatPercent, formatRange, formatUSD, planName } from "../lib/format";
@@ -29,33 +29,29 @@ export default function Overview({ filters, tz, onChange }: Props) {
 
   return (
     <div className="space-y-4">
-      {summary.isPending ? <Loading /> : summary.isError ? <ErrorText error={summary.error} /> : <Headline s={summary.data} />}
+      {summary.isPending ? <HeadlineSkeleton /> : summary.isError ? <ErrorText error={summary.error} /> : <Headline s={summary.data} />}
 
       <Card
         title={measure === "real" ? "Real cost by tool" : "API-equivalent cost by tool"}
+        description={
+          measure === "real"
+            ? "Money actually spent: vendor bills, plan fees and usage paid at API prices."
+            : "Subscription and seat usage, valued at API list prices."
+        }
         action={
-          <div role="group" aria-label="Measure" className="inline-flex rounded-md border border-(--border) p-0.5 text-sm">
-            {(
-              [
-                ["real", "Real cost"],
-                ["api_equivalent", "API-equivalent"],
-              ] as const
-            ).map(([id, label]) => (
-              <button
-                key={id}
-                type="button"
-                aria-pressed={measure === id}
-                onClick={() => setMeasure(id)}
-                className={`rounded px-2.5 py-1 ${measure === id ? "bg-(--surface-2) text-(--ink)" : "text-(--muted) hover:text-(--ink)"}`}
-              >
-                {label}
-              </button>
-            ))}
-          </div>
+          <Segmented
+            label="Measure"
+            value={measure}
+            onChange={setMeasure}
+            options={[
+              ["real", "Real cost"],
+              ["api_equivalent", "API-equivalent"],
+            ]}
+          />
         }
       >
         {series.isPending ? (
-          <Loading />
+          <Skeleton className="h-64 w-full" />
         ) : series.isError ? (
           <ErrorText error={series.error} />
         ) : (
@@ -63,11 +59,15 @@ export default function Overview({ filters, tz, onChange }: Props) {
         )}
       </Card>
 
-      <Card title="By tool">
+      <Card title="By tool" description="Choose a tool to filter every report by it." flush>
         {byTool.isPending ? (
-          <Loading />
+          <div className="px-4 pb-4 sm:px-5">
+            <Loading />
+          </div>
         ) : byTool.isError ? (
-          <ErrorText error={byTool.error} />
+          <div className="px-4 pb-4 sm:px-5">
+            <ErrorText error={byTool.error} />
+          </div>
         ) : (
           <BreakdownTable dimension="tool" name="Tool" rows={byTool.data.rows} onSelect={(r) => onChange(withList(filters, "tool", [r.key]))} />
         )}
@@ -136,13 +136,30 @@ function Headline({ s }: { s: Summary }) {
 
 function Stat({ label, value, change, note, hero }: { label: string; value: string; change: string | null; note: string; hero?: boolean }) {
   return (
-    <div className="rounded-lg border border-(--border) bg-(--surface) p-4">
-      <p className="text-sm text-(--ink-2)">{label}</p>
-      <p className={`mt-1 font-semibold ${hero ? "text-3xl" : "text-2xl"}`}>{value}</p>
-      <p className="mt-1 text-xs text-(--muted)">
-        {change && <span className="mr-1 font-medium text-(--ink-2)">{change}</span>}
-        {note}
+    <div
+      className={`rounded-xl border bg-(--surface) p-4 shadow-(--shadow-sm) ${hero ? "border-(--accent)/40 col-span-2 lg:col-span-1" : "border-(--border)"}`}
+    >
+      <p className="text-xs font-medium text-(--muted)">{label}</p>
+      <p className={`mt-1 font-semibold tracking-tight ${hero ? "text-3xl" : "text-2xl"}`}>{value}</p>
+      <p className="mt-1.5 flex flex-wrap items-center gap-x-1.5 text-xs text-(--muted)">
+        {change && <span className="rounded bg-(--surface-2) px-1 py-px font-medium text-(--ink)">{change}</span>}
+        <span>{note}</span>
       </p>
+    </div>
+  );
+}
+
+function HeadlineSkeleton() {
+  return (
+    <div role="status" className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+      <span className="sr-only">Loading…</span>
+      {Array.from({ length: 5 }, (_, i) => (
+        <div key={i} className={`space-y-2 rounded-xl border border-(--border) bg-(--surface) p-4 ${i === 0 ? "col-span-2 lg:col-span-1" : ""}`}>
+          <Skeleton className="h-3 w-20" />
+          <Skeleton className="h-7 w-28" />
+          <Skeleton className="h-3 w-32" />
+        </div>
+      ))}
     </div>
   );
 }

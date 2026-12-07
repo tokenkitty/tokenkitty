@@ -1,7 +1,7 @@
 import type { BreakdownRow, Dimension } from "../lib/api";
 import { formatCount, formatPercent, formatUSD, rowLabel } from "../lib/format";
 import { seriesColor } from "../lib/series";
-import { Empty } from "./ui";
+import { Empty, table } from "./ui";
 
 interface Props {
   dimension: Dimension;
@@ -15,23 +15,25 @@ interface Props {
 /** Ranked cost per group, with each row's share of the total. */
 export default function BreakdownTable({ dimension, rows, name, onSelect }: Props) {
   if (rows.length === 0) {
-    return <Empty>No usage in this range.</Empty>;
+    return <Empty title="No usage in this range">Try a longer date range, or clear the filters.</Empty>;
   }
   return (
-    <div className="overflow-x-auto">
-      <table className="w-full min-w-[640px] text-sm">
+    <div className={table.wrap}>
+      <table className={`${table.table} min-w-[680px]`}>
         <thead>
-          <tr className="border-b border-(--border) text-left text-xs font-medium text-(--muted)">
-            <th className="py-2 pr-3 font-medium">{name}</th>
-            <th className="py-2 pr-3 text-right font-medium">Real cost</th>
-            <th className="py-2 pr-3 text-right font-medium" title="Subscription and seat plan usage, valued at API list prices">
+          <tr className={table.headRow}>
+            <th className={table.th}>{name}</th>
+            <th className={`${table.th} ${table.num}`}>Real cost</th>
+            <th className={`${table.th} ${table.num}`} title="Subscription and seat plan usage, valued at API list prices">
               API-equivalent
             </th>
-            <th className="w-40 py-2 pr-3 font-medium">Share</th>
-            <th className="py-2 pr-3 text-right font-medium" title="Input + output tokens">
+            <th className={`${table.th} w-44`} title="Share of real plus API-equivalent cost">
+              Share
+            </th>
+            <th className={`${table.th} ${table.num}`} title="Input + output tokens">
               Tokens
             </th>
-            <th className="py-2 text-right font-medium">Sessions</th>
+            <th className={`${table.th} ${table.num}`}>Sessions</th>
           </tr>
         </thead>
         <tbody>
@@ -39,8 +41,8 @@ export default function BreakdownTable({ dimension, rows, name, onSelect }: Prop
             const label = rowLabel(dimension, r.key, r.label);
             const tokens = r.tokens.input + r.tokens.output;
             return (
-              <tr key={r.key} className="border-b border-(--border) last:border-0">
-                <td className="max-w-80 truncate py-2 pr-3">
+              <tr key={r.key} className={table.row}>
+                <td className={`${table.td} max-w-80 truncate`}>
                   <span className="inline-flex items-center gap-2">
                     {dimension === "tool" && (
                       <span aria-hidden="true" className="inline-block size-2.5 shrink-0 rounded-sm" style={{ background: seriesColor(r.key) }} />
@@ -48,7 +50,7 @@ export default function BreakdownTable({ dimension, rows, name, onSelect }: Prop
                     {onSelect ? (
                       <button
                         type="button"
-                        className="truncate text-left text-(--accent) hover:underline"
+                        className="truncate text-left font-medium text-(--ink) hover:text-(--accent) hover:underline"
                         title={`Show only ${label}`}
                         onClick={() => onSelect(r)}
                       >
@@ -61,9 +63,9 @@ export default function BreakdownTable({ dimension, rows, name, onSelect }: Prop
                     )}
                   </span>
                 </td>
-                <td className="py-2 pr-3 text-right">{formatUSD(r.cost_real_usd)}</td>
-                <td className="py-2 pr-3 text-right text-(--ink-2)">{formatUSD(r.cost_api_equivalent_usd)}</td>
-                <td className="py-2 pr-3">
+                <td className={`${table.td} ${table.num} font-medium`}>{formatUSD(r.cost_real_usd)}</td>
+                <td className={`${table.td} ${table.num} text-(--ink-2)`}>{formatUSD(r.cost_api_equivalent_usd)}</td>
+                <td className={table.td}>
                   <span className="flex items-center gap-2">
                     <span className="h-1.5 flex-1 rounded-full bg-(--surface-2)">
                       <span className="block h-1.5 rounded-full bg-(--accent)" style={{ width: `${Math.min(100, r.share * 100)}%` }} />
@@ -72,12 +74,12 @@ export default function BreakdownTable({ dimension, rows, name, onSelect }: Prop
                   </span>
                 </td>
                 <td
-                  className="py-2 pr-3 text-right text-(--ink-2)"
+                  className={`${table.td} ${table.num} text-(--ink-2)`}
                   title={`Input ${r.tokens.input.toLocaleString()}, output ${r.tokens.output.toLocaleString()}, cache read ${r.tokens.cache_read.toLocaleString()}, cache write ${r.tokens.cache_write.toLocaleString()}`}
                 >
                   {formatCount(tokens)}
                 </td>
-                <td className="py-2 text-right text-(--ink-2)">{formatCount(r.sessions)}</td>
+                <td className={`${table.td} ${table.num} text-(--ink-2)`}>{formatCount(r.sessions)}</td>
               </tr>
             );
           })}

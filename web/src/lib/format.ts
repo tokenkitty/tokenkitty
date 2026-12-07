@@ -84,6 +84,15 @@ export function planName(plan: string): string {
     .join(" ");
 }
 
+const actorKinds: Record<string, string> = {
+  device: "device",
+  email: "email",
+  vendor_user: "vendor user",
+  api_key: "API key",
+  github_login: "GitHub login",
+  unknown: "source",
+};
+
 /** The label a breakdown or series row is shown with. */
 export function rowLabel(dimension: string, key: string, label: string): string {
   if (dimension === "tool") return toolName(key);
@@ -92,6 +101,9 @@ export function rowLabel(dimension: string, key: string, label: string): string 
     return { repo: "No repo", team: "No team", model: "No model", person: "Unknown" }[dimension] ?? "None";
   }
   if (dimension === "repo" && key.startsWith("local/")) return `Local repo ${key.slice(6)}`;
+  // the server names people-less actors "Unassigned <kind> <value>"
+  const m = dimension === "person" ? /^Unassigned (\w+) (.*)$/.exec(label) : null;
+  if (m && actorKinds[m[1]]) return `Unassigned ${actorKinds[m[1]]}: ${m[2]}`;
   return label || key;
 }
 

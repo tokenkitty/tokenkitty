@@ -1,7 +1,7 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { type FormEvent, useState } from "react";
 import { api, ApiError, type Me } from "../lib/api";
-import { inputClass } from "../components/ui";
+import { Button, Field, inputClass } from "../components/ui";
 
 export default function Login() {
   const client = useQueryClient();
@@ -30,50 +30,48 @@ export default function Login() {
   }
 
   return (
-    <main className="flex min-h-screen items-center justify-center p-4">
-      <form onSubmit={submit} className="w-full max-w-sm space-y-4 rounded-lg border border-(--border) bg-(--surface) p-6">
-        <div className="flex items-center gap-3">
-          <img src="/favicon.svg" alt="" width={36} height={36} />
-          <h1 className="text-xl font-semibold">Sign in to Tokenkitty</h1>
+    <main className="flex min-h-screen flex-col items-center justify-center bg-(--page) px-4 py-12">
+      <div className="w-full max-w-sm">
+        <div className="mb-6 flex flex-col items-center text-center">
+          <img src="/favicon.svg" alt="" width={48} height={48} />
+          <h1 className="mt-4 text-xl font-semibold">Sign in to Tokenkitty</h1>
+          <p className="mt-1 text-sm text-(--muted)">What your AI coding agents cost, in one place.</p>
         </div>
-        <label className="block space-y-1 text-sm">
-          <span className="text-(--ink-2)">Email</span>
-          <input
-            className={`${inputClass} w-full`}
-            type="email"
-            autoComplete="username"
-            required
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </label>
-        <label className="block space-y-1 text-sm">
-          <span className="text-(--ink-2)">Password</span>
-          <input
-            className={`${inputClass} w-full`}
-            type="password"
-            autoComplete="current-password"
-            required
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </label>
-        {error && (
-          <p role="alert" className="text-sm text-(--error-ink)">
-            {error}
-          </p>
-        )}
-        <button
-          type="submit"
-          disabled={login.isPending}
-          className="w-full rounded-md bg-(--accent) px-3 py-2 text-sm font-medium text-(--accent-ink) hover:opacity-90 disabled:opacity-60"
-        >
-          {login.isPending ? "Signing in…" : "Sign in"}
-        </button>
-        <p className="text-xs text-(--muted)">
-          No account? An admin can create one with <code>tokenkitty-server admin create-user</code>.
+        <form onSubmit={submit} className="space-y-4 rounded-2xl border border-(--border) bg-(--surface) p-6 shadow-(--shadow-lg)">
+          <Field label="Email">
+            <input
+              className={`${inputClass} w-full py-2`}
+              type="email"
+              autoComplete="username"
+              autoFocus
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </Field>
+          <Field label="Password">
+            <input
+              className={`${inputClass} w-full py-2`}
+              type="password"
+              autoComplete="current-password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+            />
+          </Field>
+          {error && (
+            <p role="alert" className="rounded-lg bg-(--error-bg) px-3 py-2 text-sm text-(--error-ink)">
+              {error}
+            </p>
+          )}
+          <Button type="submit" variant="primary" disabled={login.isPending} className="w-full py-2">
+            {login.isPending ? "Signing in…" : "Sign in"}
+          </Button>
+        </form>
+        <p className="mt-6 text-center text-xs text-(--muted)">
+          No account? An admin can create one with <code className="rounded bg-(--surface-2) px-1 py-0.5">tokenkitty-server admin create-user</code>.
         </p>
-      </form>
+      </div>
     </main>
   );
 }

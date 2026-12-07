@@ -14,7 +14,7 @@ import {
 } from "../lib/filters";
 import { formatRange, rowLabel, toolName } from "../lib/format";
 import { useReport } from "../lib/queries";
-import { buttonClass, inputClass } from "./ui";
+import { ghostButtonClass, inputClass, Select } from "./ui";
 
 const billingModes = [
   { id: "api", label: "API billing" },
@@ -66,15 +66,15 @@ export default function FilterBar({ filters, tz, onChange }: Props) {
   for (const v of filters.lists.model) chips.push({ key: "model", value: v, label: `Model: ${rowLabel("model", v, v)}` });
 
   return (
-    <div className="flex flex-wrap items-center gap-2" aria-label="Filters">
-      <select aria-label="Date range" className={inputClass} value={custom ? "custom" : preset} onChange={(e) => setPreset(e.target.value)}>
+    <div role="toolbar" aria-label="Filters" className="flex flex-wrap items-center gap-2">
+      <Select aria-label="Date range" value={custom ? "custom" : preset} onChange={(e) => setPreset(e.target.value)}>
         {presets.map((p) => (
           <option key={p.id} value={p.id}>
             {p.label}
           </option>
         ))}
         <option value="custom">Custom range</option>
-      </select>
+      </Select>
       {custom ? (
         <>
           <input
@@ -96,56 +96,64 @@ export default function FilterBar({ filters, tz, onChange }: Props) {
           />
         </>
       ) : (
-        <span className="text-sm text-(--muted)">{formatRange(range.from, range.to)}</span>
+        <span className="px-1 text-sm text-(--muted)">{formatRange(range.from, range.to)}</span>
       )}
 
-      <select aria-label="Tool" className={inputClass} value={filters.lists.tool[0] ?? ""} onChange={(e) => single("tool", e.target.value)}>
+      <Select aria-label="Tool" value={filters.lists.tool[0] ?? ""} onChange={(e) => single("tool", e.target.value)}>
         <option value="">All tools</option>
         {(tools.data?.rows ?? []).map((r) => (
           <option key={r.key} value={r.key}>
             {toolName(r.key)}
           </option>
         ))}
-        {filters.lists.tool.filter((t) => !tools.data?.rows.some((r) => r.key === t)).map((t) => (
-          <option key={t} value={t}>
-            {toolName(t)}
-          </option>
-        ))}
-      </select>
+        {filters.lists.tool
+          .filter((t) => !tools.data?.rows.some((r) => r.key === t))
+          .map((t) => (
+            <option key={t} value={t}>
+              {toolName(t)}
+            </option>
+          ))}
+      </Select>
 
       {teamRows.length > 0 && (
-        <select aria-label="Team" className={inputClass} value={filters.lists.team_id[0] ?? ""} onChange={(e) => single("team_id", e.target.value)}>
+        <Select aria-label="Team" value={filters.lists.team_id[0] ?? ""} onChange={(e) => single("team_id", e.target.value)}>
           <option value="">All teams</option>
           {teamRows.map((r) => (
             <option key={r.key} value={r.key}>
               {r.label}
             </option>
           ))}
-        </select>
+        </Select>
       )}
 
-      <select
-        aria-label="Billing"
-        className={inputClass}
-        value={filters.lists.billing_mode[0] ?? ""}
-        onChange={(e) => single("billing_mode", e.target.value)}
-      >
+      <Select aria-label="Billing" value={filters.lists.billing_mode[0] ?? ""} onChange={(e) => single("billing_mode", e.target.value)}>
         <option value="">All billing</option>
         {billingModes.map((b) => (
           <option key={b.id} value={b.id}>
             {b.label}
           </option>
         ))}
-      </select>
+      </Select>
 
       {chips.map((c) => (
-        <span key={`${c.key}:${c.value}`} className="inline-flex items-center gap-1 rounded-full bg-(--surface-2) py-1 pl-3 pr-1 text-sm">
+        <span
+          key={`${c.key}:${c.value}`}
+          className="inline-flex items-center gap-1 rounded-full border border-(--accent)/30 bg-(--accent-bg) py-1 pr-1 pl-3 text-sm text-(--ink)"
+        >
           {c.label}
           <button
             type="button"
             aria-label={`Remove ${c.label}`}
             className="rounded-full px-1.5 text-(--muted) hover:text-(--ink)"
-            onClick={() => onChange(withList(filters, c.key, filters.lists[c.key].filter((v) => v !== c.value)))}
+            onClick={() =>
+              onChange(
+                withList(
+                  filters,
+                  c.key,
+                  filters.lists[c.key].filter((v) => v !== c.value),
+                ),
+              )
+            }
           >
             ×
           </button>
@@ -153,7 +161,7 @@ export default function FilterBar({ filters, tz, onChange }: Props) {
       ))}
 
       {hasListFilters(filters) && (
-        <button type="button" className={buttonClass} onClick={() => onChange({ ...filters, lists: emptyLists() })}>
+        <button type="button" className={ghostButtonClass} onClick={() => onChange({ ...filters, lists: emptyLists() })}>
           Clear filters
         </button>
       )}
