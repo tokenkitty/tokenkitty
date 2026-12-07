@@ -251,3 +251,38 @@ func TestRunAllOnlyEnabled(t *testing.T) {
 		t.Errorf("runs %d, want 1", len(f.windows))
 	}
 }
+
+// syncer stores its own data instead of returning usage events.
+type syncer struct {
+	fake
+	fetched, changed int
+}
+
+func (s *syncer) Fetch(context.Context, Credentials, time.Time, time.Time) ([]event.ImportedEvent, error) {
+	return nil, errors.New("Fetch must not be called on a Syncer")
+}
+
+func (s *syncer) Sync(_ context.Context, _ Credentials, from, to time.Time) (int, int, error) {
+	s.windows = append(s.windows, [2]time.Time{from, to})
+	return s.fetched, s.changed, nil
+}
+
+func TestSyncerRuns(t *testing.T) {
+	s, _, db, now := testService(t, true)
+	ctx := context.Background()
+	sy := &syncer{fake: fake{name: "sync"}, fetched: 5, changed: 2}
+	s.Importers = []Importer{sy}
+	if _, err := s.Configure(ctx, "", "sync", on(), Credentials{"api_key": "good-key"}); err != nil {
+		t.Fatal(err)
+	}
+	res, err := s.RunNow(ctx, "sync")
+	if err != nil || res.Fetched != 5 || res.Ingest.Accepted != 2 || res.Ingest.Duplicates != 3 || !res.From.Equal(now.Add(-3*24*time.Hour)) {
+		t.Fatalf("run %+v %v", res, err)
+	}
+	var events int
+	_ = db.QueryRow(ctx, `SELECT count(*) FROM usage_events`).Scan(&events)
+	list, _ := s.List(ctx)
+	if events != 0 || list[0].Run.LastImported != 5 || len(sy.windows) != 1 {
+		t.Errorf("events %d, run %+v, windows %v", events, list[0].Run, sy.windows)
+	}
+}
