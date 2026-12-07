@@ -20,6 +20,7 @@ import (
 	"github.com/tokenkitty/tokenkitty/server/internal/importers/anthropic"
 	"github.com/tokenkitty/tokenkitty/server/internal/importers/copilot"
 	"github.com/tokenkitty/tokenkitty/server/internal/importers/cursor"
+	"github.com/tokenkitty/tokenkitty/server/internal/importers/github"
 	"github.com/tokenkitty/tokenkitty/server/internal/importers/openai"
 	"github.com/tokenkitty/tokenkitty/server/internal/notify"
 	"github.com/tokenkitty/tokenkitty/server/internal/store"
@@ -114,6 +115,7 @@ func serve(ctx context.Context, getenv func(string) string, logOut io.Writer) er
 		&cursor.Importer{Version: buildinfo.Version},
 		&copilot.Importer{Version: buildinfo.Version},
 		&openai.Importer{Version: buildinfo.Version},
+		&github.Importer{Version: buildinfo.Version, Store: st},
 	}}
 	go imports.Schedule(ctx, importers.DefaultEvery)
 	channels := &notify.Service{Store: st, Box: box, SMTP: notify.SMTP{Addr: cfg.SMTPAddr, User: cfg.SMTPUser, Password: cfg.SMTPPassword, From: cfg.SMTPFrom}}
