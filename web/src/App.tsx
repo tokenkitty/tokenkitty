@@ -2,6 +2,7 @@ import { QueryClientProvider, useMutation, useQuery, useQueryClient, type QueryC
 import { type MouseEvent, useState } from "react";
 import { AskProvider } from "./components/dialog";
 import FilterBar from "./components/FilterBar";
+import { MoonIcon, SunIcon } from "./components/icons";
 import { Menu } from "./components/menu";
 import { ToastProvider } from "./components/toast";
 import { ErrorText, Loading, PageHeader } from "./components/ui";
@@ -9,6 +10,7 @@ import { api, ApiError, type Me } from "./lib/api";
 import { type Filters, parseFilters, toSearch } from "./lib/filters";
 import { createQueryClient } from "./lib/queries";
 import { navigate, useLocation } from "./lib/router";
+import { useTheme } from "./lib/theme";
 import Alerts from "./pages/Alerts";
 import BreakdownPage from "./pages/BreakdownPage";
 import Budgets from "./pages/Budgets";
@@ -76,6 +78,7 @@ export function Dashboard({ me }: { me: Me }) {
   const tz = me.org?.reporting_tz ?? "UTC";
   const client = useQueryClient();
   const [menuOpen, setMenuOpen] = useState(false);
+  const { theme, dark, setTheme } = useTheme();
   const logout = useMutation({
     mutationFn: () => api<void>("/api/v1/auth/logout", { method: "POST" }),
     onSettled: () => {
@@ -208,7 +211,16 @@ export function Dashboard({ me }: { me: Me }) {
               </a>
             ))}
           </nav>
-          <div className="ml-auto">
+          <div className="ml-auto flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => setTheme(dark ? "light" : "dark")}
+              aria-label={dark ? "Switch to light mode" : "Switch to night mode"}
+              title={dark ? "Light mode" : "Night mode"}
+              className="rounded-lg p-2 text-(--ink-2) hover:bg-(--surface-2) hover:text-(--ink)"
+            >
+              {dark ? <SunIcon /> : <MoonIcon />}
+            </button>
             <Menu
               label={`Account: ${me.user.email}`}
               trigger={
@@ -225,7 +237,10 @@ export function Dashboard({ me }: { me: Me }) {
                 </div>
               }
               items={[
-                { label: "My data", onSelect: () => navigate("/me") },
+                { label: "Light", group: "Appearance", checked: theme === "light", onSelect: () => setTheme("light") },
+                { label: "Night", checked: theme === "dark", onSelect: () => setTheme("dark") },
+                { label: "Match system", checked: theme === "system", onSelect: () => setTheme("system") },
+                { label: "My data", group: "Account", onSelect: () => navigate("/me") },
                 { label: logout.isPending ? "Signing out…" : "Sign out", onSelect: () => logout.mutate(), disabled: logout.isPending },
               ]}
             />

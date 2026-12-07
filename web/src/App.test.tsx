@@ -83,6 +83,7 @@ describe("App", () => {
     expect(html).toContain("Acme");
     expect(html).toContain('aria-label="Account: admin@example.com"');
     expect(html).toContain('aria-label="Open menu"');
+    expect(html).toContain('aria-label="Switch to night mode"');
     expect(html).toContain("<h1");
     expect(html).toContain("Overview");
   });
