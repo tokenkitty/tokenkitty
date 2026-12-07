@@ -119,7 +119,7 @@ func serve(ctx context.Context, getenv func(string) string, logOut io.Writer) er
 	}}
 	go imports.Schedule(ctx, importers.DefaultEvery)
 	channels := &notify.Service{Store: st, Box: box, SMTP: notify.SMTP{Addr: cfg.SMTPAddr, User: cfg.SMTPUser, Password: cfg.SMTPPassword, From: cfg.SMTPFrom}}
-	go (&alerts.Job{Store: st, Sender: channels, Logger: logger}).Schedule(ctx, alerts.DefaultEvery)
+	go (&alerts.Job{Store: st, Sender: channels, Logger: logger, BaseURL: cfg.BaseURL}).Schedule(ctx, alerts.DefaultEvery)
 	if err := st.SyncPlanPrices(ctx); err != nil {
 		return err
 	}
@@ -143,6 +143,7 @@ func serve(ctx context.Context, getenv func(string) string, logOut io.Writer) er
 			Channels:     channels,
 			Alerts:       st,
 			MyData:       st,
+			InsecureDev:  cfg.InsecureDev,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,

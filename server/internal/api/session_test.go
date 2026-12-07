@@ -79,7 +79,7 @@ func userHandler(f *fakeUsers) http.Handler {
 }
 
 func login(h http.Handler, body string, mod ...func(*http.Request)) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/login", strings.NewReader(body))
+	req := localRequest(http.MethodPost, "/api/v1/auth/login", strings.NewReader(body))
 	for _, m := range mod {
 		m(req)
 	}
@@ -100,7 +100,7 @@ func sessionFrom(t *testing.T, rec *httptest.ResponseRecorder) *http.Cookie {
 }
 
 func get(h http.Handler, path string, c *http.Cookie) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(http.MethodGet, path, nil)
+	req := localRequest(http.MethodGet, path, nil)
 	if c != nil {
 		req.AddCookie(c)
 	}
@@ -146,7 +146,7 @@ func TestLoginMeLogout(t *testing.T) {
 		t.Errorf("Cache-Control = %q", rec.Header().Get("Cache-Control"))
 	}
 
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/auth/logout", nil)
+	req := localRequest(http.MethodPost, "/api/v1/auth/logout", nil)
 	req.AddCookie(c)
 	rec = httptest.NewRecorder()
 	h.ServeHTTP(rec, req)
@@ -276,7 +276,7 @@ func TestRequireUser(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, "/x", nil)
+			req := localRequest(http.MethodGet, "/x", nil)
 			if tc.cookie != "" {
 				req.AddCookie(&http.Cookie{Name: sessionCookie, Value: tc.cookie})
 			}
@@ -289,7 +289,7 @@ func TestRequireUser(t *testing.T) {
 	}
 
 	f.err = errors.New("db down")
-	req := httptest.NewRequest(http.MethodGet, "/x", nil)
+	req := localRequest(http.MethodGet, "/x", nil)
 	req.AddCookie(&http.Cookie{Name: sessionCookie, Value: "tk_ses_viewer"})
 	rec := httptest.NewRecorder()
 	requireUser(o, ok)(rec, req)

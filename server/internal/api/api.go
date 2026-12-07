@@ -41,6 +41,8 @@ type Options struct {
 	Alerts AlertStore
 	// MyData shows a signed-in user what is stored about them. Mounted only together with Users.
 	MyData MyDataStore
+	// InsecureDev serves plain HTTP to other machines (TOKENKITTY_INSECURE_DEV=1, test setups only).
+	InsecureDev bool
 }
 
 // NewHandler returns the server's root HTTP handler.
@@ -60,10 +62,15 @@ func NewHandler(o Options) http.Handler {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ok"})
 	})
 	if o.Devices != nil {
-		mux.HandleFunc("POST /api/v1/enroll", enrollHandler(o))
+		// codes are 100 random bits; the limit keeps guessing from loading the database
+		enrolls := newRateLimiter(30, time.Minute)
+		mux.HandleFunc("POST /api/v1/enroll", limited(enrolls, clientIP, enrollHandler(o)))
 		mux.HandleFunc("GET /api/v1/device", requireDevice(o, deviceHandler))
 		if o.Ingest != nil {
-			mux.HandleFunc("POST /api/v1/ingest/events", requireDevice(o, ingestHandler(o)))
+			// 60 a minute per device (docs/API.md); the collector keeps refused batches and retries
+			ingests := newRateLimiter(60, time.Minute)
+			byDevice := func(r *http.Request) string { return deviceFrom(r.Context()).ID }
+			mux.HandleFunc("POST /api/v1/ingest/events", requireDevice(o, limited(ingests, byDevice, ingestHandler(o))))
 		}
 	}
 	if o.Users != nil {
@@ -105,7 +112,7 @@ func NewHandler(o Options) http.Handler {
 		writeError(w, http.StatusNotFound, "not_found", "no such endpoint")
 	})
 	mux.Handle("/", webHandler(o.Web))
-	return logRequests(o.Logger, securityHeaders(crossOrigin(mux)))
+	return logRequests(o.Logger, httpsOnly(o.InsecureDev, securityHeaders(crossOrigin(mux))))
 }
 
 // crossOrigin refuses state-changing requests (POST, PATCH, DELETE...) that a
@@ -153,8 +160,13 @@ func securityHeaders(next http.Handler) http.Handler {
 		h.Set("X-Content-Type-Options", "nosniff")
 		h.Set("X-Frame-Options", "DENY")
 		h.Set("Referrer-Policy", "no-referrer")
+		if isHTTPS(r) {
+			h.Set("Strict-Transport-Security", "max-age=31536000")
+		}
 		if strings.HasPrefix(r.URL.Path, "/api/") {
 			h.Set("Cache-Control", "no-store")
+		} else {
+			h.Set("Content-Security-Policy", csp)
 		}
 		next.ServeHTTP(w, r)
 	})
