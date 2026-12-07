@@ -1,0 +1,114 @@
+# Release builds (M5.1, D63). Run by .github/workflows/release.yml on a v* tag;
+# check locally with: goreleaser check && goreleaser release --snapshot --clean
+version: 2
+
+project_name: tokenkitty
+
+before:
+  hooks:
+    # the server embeds the dashboard
+    - npm ci --prefix web
+    - npm run build --prefix web
+
+builds:
+  - id: tokenkitty
+    main: ./cmd/tokenkitty
+    binary: tokenkitty
+    env: [CGO_ENABLED=0]
+    flags: [-trimpath]
+    ldflags: ["-s -w -X github.com/tokenkitty/tokenkitty/internal/buildinfo.Version=v{{ .Version }}"]
+    goos: [windows, darwin, linux]
+    goarch: [amd64, arm64]
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+  - id: tokenkitty-server
+    main: ./cmd/tokenkitty-server
+    binary: tokenkitty-server
+    env: [CGO_ENABLED=0]
+    flags: [-trimpath]
+    tags: [embedweb]
+    ldflags: ["-s -w -X github.com/tokenkitty/tokenkitty/internal/buildinfo.Version=v{{ .Version }}"]
+    goos: [linux, darwin, windows]
+    goarch: [amd64, arm64]
+    mod_timestamp: "{{ .CommitTimestamp }}"
+
+archives:
+  # No version in the name, so the install scripts can always fetch
+  # releases/latest/download/tokenkitty_<os>_<arch>.<ext>.
+  - id: tokenkitty
+    ids: [tokenkitty]
+    name_template: "tokenkitty_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files: [LICENSE, NOTICE]
+
+  - id: tokenkitty-server
+    ids: [tokenkitty-server]
+    name_template: "tokenkitty-server_{{ .Os }}_{{ .Arch }}"
+    formats: [tar.gz]
+    format_overrides:
+      - goos: windows
+        formats: [zip]
+    files: [LICENSE, NOTICE]
+
+checksum:
+  name_template: checksums.txt
+  algorithm: sha256
+
+snapshot:
+  version_template: "{{ incpatch .Version }}-next"
+
+changelog:
+  use: github
+  sort: asc
+  filters:
+    exclude: ["^chore\\(deps\\)", "^docs", "^test", "^ci"]
+
+release:
+  github:
+    owner: tokenkitty
+    name: tokenkitty
+  prerelease: auto
+  footer: |
+    Install the collector on a developer machine:
+
+    - macOS or Linux: `curl -fsSL https://raw.githubusercontent.com/tokenkitty/tokenkitty/main/install/install.sh | sh`
+    - Windows (PowerShell): `irm https://raw.githubusercontent.com/tokenkitty/tokenkitty/main/install/install.ps1 | iex`
+
+    Then enroll it: `tokenkitty enroll --server <URL> --code <CODE> --email <EMAIL>`. Run the server with Docker: see `deploy/` in the repository.
+
+# Homebrew and Scoop are published to their own repos (tokenkitty/homebrew-tap,
+# tokenkitty/scoop-bucket) with the TAP_TOKEN secret. Without it they are skipped.
+homebrew_casks:
+  - name: tokenkitty
+    ids: [tokenkitty]
+    repository:
+      owner: tokenkitty
+      name: homebrew-tap
+      token: "{{ .Env.TAP_TOKEN }}"
+    skip_upload: '{{ if index .Env "TAP_TOKEN" }}false{{ else }}true{{ end }}'
+    homepage: https://github.com/tokenkitty/tokenkitty
+    description: Collector for Tokenkitty, the self-hosted dashboard of what AI coding agents cost
+    license: Apache-2.0
+    commit_author:
+      name: tokenkitty-release
+      email: 125041509+Sanoy24@users.noreply.github.com
+    # The binary is not notarized yet, so Gatekeeper may stop the first run of a
+    # Homebrew install: install/README.md says how to allow it.
+
+scoops:
+  - name: tokenkitty
+    ids: [tokenkitty]
+    repository:
+      owner: tokenkitty
+      name: scoop-bucket
+      token: "{{ .Env.TAP_TOKEN }}"
+    skip_upload: '{{ if index .Env "TAP_TOKEN" }}false{{ else }}true{{ end }}'
+    homepage: https://github.com/tokenkitty/tokenkitty
+    description: Collector for Tokenkitty, the self-hosted dashboard of what AI coding agents cost
+    license: Apache-2.0
+    commit_author:
+      name: tokenkitty-release
+      email: 125041509+Sanoy24@users.noreply.github.com
