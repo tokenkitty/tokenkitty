@@ -5,6 +5,10 @@ export interface MenuItem {
   onSelect: () => void;
   danger?: boolean;
   disabled?: boolean;
+  /** A choice among several (menuitemradio): true or false shows whether it is the current one. */
+  checked?: boolean;
+  /** A heading above this item, starting a new group. */
+  group?: string;
 }
 
 /**
@@ -83,20 +87,30 @@ export function Menu({ label, items, trigger, header }: { label: string; items: 
           className="tk-pop absolute right-0 z-30 mt-1 min-w-40 rounded-xl border border-(--border) bg-(--surface) p-1 shadow-(--shadow-lg)"
         >
           {header && <div className="mb-1 border-b border-(--border) px-2.5 pt-1.5 pb-2">{header}</div>}
-          {items.map((item) => (
-            <button
-              key={item.label}
-              type="button"
-              role="menuitem"
-              disabled={item.disabled}
-              onClick={() => {
-                close();
-                item.onSelect();
-              }}
-              className={`flex w-full rounded-lg px-2.5 py-1.5 text-left text-sm disabled:opacity-50 ${item.danger ? "text-(--error-ink) hover:bg-(--error-bg) focus:bg-(--error-bg)" : "text-(--ink) hover:bg-(--surface-2) focus:bg-(--surface-2)"} focus:outline-none`}
-            >
-              {item.label}
-            </button>
+          {items.map((item, n) => (
+            <div key={item.label}>
+              {item.group && (
+                <div className={`px-2.5 pt-1.5 pb-1 text-xs font-medium text-(--muted) ${n > 0 ? "mt-1 border-t border-(--border) pt-2" : ""}`}>{item.group}</div>
+              )}
+              <button
+                type="button"
+                role={item.checked === undefined ? "menuitem" : "menuitemradio"}
+                aria-checked={item.checked}
+                disabled={item.disabled}
+                onClick={() => {
+                  close();
+                  item.onSelect();
+                }}
+                className={`flex w-full items-center justify-between gap-3 rounded-lg px-2.5 py-1.5 text-left text-sm disabled:opacity-50 ${item.danger ? "text-(--error-ink) hover:bg-(--error-bg) focus:bg-(--error-bg)" : "text-(--ink) hover:bg-(--surface-2) focus:bg-(--surface-2)"} focus:outline-none`}
+              >
+                {item.label}
+                {item.checked && (
+                  <svg viewBox="0 0 16 16" className="h-3.5 w-3.5 text-(--accent)" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <path d="m3.5 8.5 3 3 6-7" />
+                  </svg>
+                )}
+              </button>
+            </div>
           ))}
         </div>
       )}
