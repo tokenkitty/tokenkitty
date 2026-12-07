@@ -454,8 +454,14 @@ func (d *deltas) queue(b *pgx.Batch, orgID string) {
 func (s *Store) IngestImported(ctx context.Context, events []event.ImportedEvent) (IngestResult, error) {
 	valid := make([]event.ImportedEvent, 0, len(events))
 	rejected := 0
+	cutoff := s.RetentionCutoff()
 	for _, e := range events {
 		if err := e.Validate(); err != nil {
+			rejected++
+			continue
+		}
+		// older than the raw events kept: it may have been counted already (D65)
+		if !cutoff.IsZero() && e.OccurredAt.Before(cutoff) {
 			rejected++
 			continue
 		}

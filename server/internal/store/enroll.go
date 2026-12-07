@@ -27,6 +27,10 @@ type Store struct {
 	orgID  string
 	prices *pricing.Table
 	now    func() time.Time
+	// RawRetention is how long raw usage events are kept (D65); 0 keeps them.
+	// Older events are refused at ingest, so the daily totals never count an
+	// event whose raw copy was deleted again.
+	RawRetention time.Duration
 }
 
 // New returns a Store for the organization orgID that estimates costs with prices.
@@ -62,6 +66,9 @@ func (s *Store) CreateEnrollCode(ctx context.Context, codeHash, label string, ma
 	if err != nil {
 		return EnrollCode{}, fmt.Errorf("create enrollment code: %w", err)
 	}
+	if err := audit(ctx, s.db, "", "enroll_code.create", map[string]any{"code_id": c.ID, "label": label, "max_uses": maxUses, "expires_at": c.ExpiresAt}); err != nil {
+		return EnrollCode{}, err
+	}
 	return c, nil
 }
 
@@ -75,7 +82,7 @@ func (s *Store) RevokeEnrollCode(ctx context.Context, codeID string) error {
 	if tag.RowsAffected() == 0 {
 		return ErrNotFound
 	}
-	return nil
+	return audit(ctx, s.db, "", "enroll_code.revoke", map[string]any{"code_id": codeID})
 }
 
 // EnrollInput is a validated enrollment request.
@@ -228,5 +235,5 @@ func (s *Store) RevokeDevice(ctx context.Context, deviceID string) error {
 	if tag.RowsAffected() == 0 {
 		return ErrNotFound
 	}
-	return nil
+	return audit(ctx, s.db, "", "device.revoke", map[string]any{"device_id": deviceID})
 }

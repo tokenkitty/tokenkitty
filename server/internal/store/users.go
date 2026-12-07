@@ -63,6 +63,10 @@ func createUser(ctx context.Context, q interface {
 	if err != nil {
 		return User{}, err
 	}
+	// created from the server's command line or its first start: no signed-in user
+	if err := audit(ctx, q, "", "user.create", map[string]any{"user_id": userID, "email": email, "role": role}); err != nil {
+		return User{}, err
+	}
 	var u User
 	err = q.QueryRow(ctx, `SELECT `+userColumns+` FROM users u WHERE u.id = $2`, orgID, userID).
 		Scan(&u.ID, &u.Email, &u.Role, &u.PersonID)
@@ -134,8 +138,10 @@ func (s *Store) SetPassword(ctx context.Context, email, passwordHash string) err
 		if err != nil {
 			return err
 		}
-		_, err = tx.Exec(ctx, `DELETE FROM user_sessions WHERE user_id = $1`, userID)
-		return err
+		if _, err = tx.Exec(ctx, `DELETE FROM user_sessions WHERE user_id = $1`, userID); err != nil {
+			return err
+		}
+		return audit(ctx, tx, "", "user.password_reset", map[string]any{"user_id": userID})
 	})
 }
 
@@ -147,9 +153,17 @@ func (s *Store) CreateSession(ctx context.Context, userID, tokenHash string, ttl
 	if _, err := s.db.Exec(ctx, `DELETE FROM user_sessions WHERE expires_at <= $1`, now); err != nil {
 		return time.Time{}, err
 	}
-	_, err := s.db.Exec(ctx, `INSERT INTO user_sessions (token_hash, user_id, created_at, expires_at) VALUES ($1, $2, $3, $4)`,
-		tokenHash, userID, now, expires)
-	return expires, err
+	if _, err := s.db.Exec(ctx, `INSERT INTO user_sessions (token_hash, user_id, created_at, expires_at) VALUES ($1, $2, $3, $4)`,
+		tokenHash, userID, now, expires); err != nil {
+		return time.Time{}, err
+	}
+	return expires, audit(ctx, s.db, userID, "auth.login", nil)
+}
+
+// LoginFailed records a failed sign-in in the audit log. The password is
+// never recorded; the email is, so an admin can see attempts on an account.
+func (s *Store) LoginFailed(ctx context.Context, email string) error {
+	return audit(ctx, s.db, "", "auth.login_failed", map[string]any{"email": email})
 }
 
 // UserBySession returns the account of an unexpired session, or ErrNotFound.
