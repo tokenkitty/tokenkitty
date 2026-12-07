@@ -8,6 +8,7 @@ import (
 	"net"
 	"net/mail"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 	_ "time/tzdata" // IANA zone names work in minimal container images too
@@ -43,6 +44,10 @@ type Config struct {
 	// BaseURL is the dashboard's public address, e.g. https://tokenkitty.example.com
 	// (TOKENKITTY_BASE_URL). Alerts link to it, and OIDC sign-in needs it.
 	BaseURL string
+	// RawRetentionDays is how long raw usage events are kept
+	// (TOKENKITTY_RAW_RETENTION_DAYS, default 90, 35 to 3650). Daily totals
+	// are kept for good.
+	RawRetentionDays int
 	// InsecureDev serves plain HTTP to other machines (TOKENKITTY_INSECURE_DEV=1).
 	// Only for test setups: tokens and passwords would cross the network unencrypted.
 	InsecureDev bool
@@ -105,6 +110,16 @@ func Load(getenv func(string) string) (Config, error) {
 		}
 		if _, err := mail.ParseAddress(c.SMTPFrom); err != nil {
 			errs = append(errs, errors.New("TOKENKITTY_SMTP_FROM must be an email address when TOKENKITTY_SMTP_ADDR is set"))
+		}
+	}
+	// 35 days at least: the importers' first run reads 30 days back, then re-reads 2 more
+	c.RawRetentionDays = 90
+	if v := get("TOKENKITTY_RAW_RETENTION_DAYS", ""); v != "" {
+		n, err := strconv.Atoi(v)
+		if err != nil || n < 35 || n > 3650 {
+			errs = append(errs, errors.New("TOKENKITTY_RAW_RETENTION_DAYS must be a number of days from 35 to 3650"))
+		} else {
+			c.RawRetentionDays = n
 		}
 	}
 	switch v := strings.ToLower(get("TOKENKITTY_INSECURE_DEV", "")); v {

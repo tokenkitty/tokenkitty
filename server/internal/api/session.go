@@ -20,6 +20,8 @@ type UserStore interface {
 	CreateSession(ctx context.Context, userID, tokenHash string, ttl time.Duration) (time.Time, error)
 	UserBySession(ctx context.Context, tokenHash string) (store.User, error)
 	DeleteSession(ctx context.Context, tokenHash string) error
+	// LoginFailed records a failed sign-in in the audit log.
+	LoginFailed(ctx context.Context, email string) error
 }
 
 const (
@@ -83,6 +85,9 @@ func loginHandler(o Options, limit *loginLimiter) http.HandlerFunc {
 		}
 		if !valid {
 			limit.fail(email)
+			if err := o.Users.LoginFailed(r.Context(), email); err != nil {
+				o.Logger.Error("audit failed sign-in", "err", err)
+			}
 			o.Logger.Info("sign-in failed")
 			writeError(w, http.StatusUnauthorized, "invalid_credentials", "email or password is wrong")
 			return
