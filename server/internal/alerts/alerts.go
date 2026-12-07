@@ -54,6 +54,9 @@ type Job struct {
 	Sender Sender
 	Logger *slog.Logger
 	Now    func() time.Time // time.Now when nil
+	// BaseURL is the dashboard's address (TOKENKITTY_BASE_URL); alerts link to
+	// it when set.
+	BaseURL string
 }
 
 func (j *Job) now() time.Time {
@@ -120,6 +123,13 @@ func (j *Job) deliver(ctx context.Context, a store.Alert, now time.Time) error {
 		return j.Store.RecordDelivery(ctx, a.ID, nil, "", now)
 	}
 	msg := notify.Message{Event: a.Kind, Title: a.Title, Text: a.Text, Data: a.Data}
+	if j.BaseURL != "" {
+		page := "/budgets"
+		if a.Kind == store.AlertRunaway {
+			page = "/sessions"
+		}
+		msg.Link = j.BaseURL + page
+	}
 	var failed, problems []string
 	for _, ch := range a.Channels {
 		err := j.Sender.Send(ctx, ch, msg)
