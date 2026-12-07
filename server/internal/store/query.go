@@ -211,6 +211,11 @@ type Row struct {
 	CostAPIEquivalentUSD string
 	Tokens               Tokens
 	Sessions             int64 // breakdowns only
+	// Parts of CostRealUSD by where the cost came from (breakdowns only): our
+	// estimate from list prices where no vendor reported a cost, and plan fees.
+	// The rest was billed or reported by the vendor.
+	CostEstimatedUSD string
+	CostPlanFeesUSD  string
 }
 
 // ErrBadQuery means a report was asked for an unknown dimension or interval.
@@ -228,7 +233,9 @@ func (s *Store) Breakdown(ctx context.Context, f Filter, dim string, limit int) 
 		SELECT `+d.key+` AS k, min(`+d.label+`),
 		       round(coalesce(sum(e.cost_usd) FILTER (WHERE NOT e.is_api_equivalent), 0), 6)::text,
 		       round(coalesce(sum(e.cost_usd) FILTER (WHERE e.is_api_equivalent), 0), 6)::text,
-		       sum(e.input_tokens), sum(e.output_tokens), sum(e.cache_read_tokens), sum(e.cache_write_tokens), sum(e.reasoning_tokens)`+
+		       sum(e.input_tokens), sum(e.output_tokens), sum(e.cache_read_tokens), sum(e.cache_write_tokens), sum(e.reasoning_tokens),
+		       round(coalesce(sum(e.cost_usd) FILTER (WHERE NOT e.is_api_equivalent AND e.cost_basis = 'local_estimated'), 0), 6)::text,
+		       round(coalesce(sum(e.cost_usd) FILTER (WHERE e.cost_basis = 'plan_fee'), 0), 6)::text`+
 		effectiveFrom+`
 		GROUP BY 1
 		ORDER BY coalesce(sum(e.cost_usd) FILTER (WHERE NOT e.is_api_equivalent), 0) DESC,
@@ -237,7 +244,7 @@ func (s *Store) Breakdown(ctx context.Context, f Filter, dim string, limit int) 
 	if err != nil {
 		return nil, fmt.Errorf("breakdown: %w", err)
 	}
-	out, err := collectRows(rows, false)
+	out, err := collectRows(rows, false, true)
 	if err != nil {
 		return nil, fmt.Errorf("breakdown: %w", err)
 	}
@@ -320,14 +327,14 @@ func (s *Store) Timeseries(ctx context.Context, f Filter, dim, interval string) 
 	if err != nil {
 		return nil, fmt.Errorf("timeseries: %w", err)
 	}
-	out, err := collectRows(rows, true)
+	out, err := collectRows(rows, true, false)
 	if err != nil {
 		return nil, fmt.Errorf("timeseries: %w", err)
 	}
 	return out, nil
 }
 
-func collectRows(rows pgx.Rows, withPeriod bool) ([]Row, error) {
+func collectRows(rows pgx.Rows, withPeriod, withBasis bool) ([]Row, error) {
 	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Row, error) {
 		var row Row
 		dest := []any{&row.Key, &row.Label, &row.CostRealUSD, &row.CostAPIEquivalentUSD,
@@ -335,7 +342,51 @@ func collectRows(rows pgx.Rows, withPeriod bool) ([]Row, error) {
 		if withPeriod {
 			dest = append([]any{&row.Period}, dest...)
 		}
+		if withBasis {
+			dest = append(dest, &row.CostEstimatedUSD, &row.CostPlanFeesUSD)
+		}
 		err := r.Scan(dest...)
 		return row, err
+	})
+}
+
+// Session is one session's metadata, for ranking (D16): its cost is the
+// session cost before reconciliation with vendor billing, never a total.
+type Session struct {
+	Source, SessionID, Tool, Repo string
+	PersonKey, Person             string // the person, or the unassigned actor
+	Models                        []string
+	FirstSeen, LastSeen           time.Time
+	Events, Tokens                int64
+	CostUSD                       string // 6 decimals
+}
+
+// TopSessions returns the most expensive sessions that overlap the filter's
+// range, most expensive first. The billing filter does not apply: a session
+// has no single billing mode.
+func (s *Store) TopSessions(ctx context.Context, f Filter, limit int) ([]Session, error) {
+	if limit < 1 {
+		return nil, ErrBadQuery
+	}
+	rows, err := s.db.Query(ctx, `
+		SELECT s.source, s.session_id, s.tool, s.repo,
+		       coalesce(a.person_id::text, 'actor:' || a.id::text),
+		       coalesce(p.display_name, 'Unassigned ' || a.kind || ' ' || a.value),
+		       s.models, s.first_seen_at, s.last_seen_at, s.event_count, s.total_tokens, round(s.cost_usd, 6)::text`+
+		sessionsIn+`
+		ORDER BY s.cost_usd DESC, s.total_tokens DESC, s.source, s.session_id
+		LIMIT $9`, append(s.filterArgs(f)[:8], limit)...)
+	if err != nil {
+		return nil, fmt.Errorf("top sessions: %w", err)
+	}
+	return pgx.CollectRows(rows, func(r pgx.CollectableRow) (Session, error) {
+		var x Session
+		err := r.Scan(&x.Source, &x.SessionID, &x.Tool, &x.Repo, &x.PersonKey, &x.Person, &x.Models,
+			&x.FirstSeen, &x.LastSeen, &x.Events, &x.Tokens, &x.CostUSD)
+		x.FirstSeen, x.LastSeen = x.FirstSeen.UTC(), x.LastSeen.UTC()
+		if x.Models == nil {
+			x.Models = []string{}
+		}
+		return x, err
 	})
 }

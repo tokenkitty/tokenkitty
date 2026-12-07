@@ -126,3 +126,37 @@ export function formatAgo(iso: string, now: Date = new Date()): string {
 export function formatTime(iso: string): string {
   return fullTime.format(new Date(iso));
 }
+
+/** "45 s", "12 min", "1 h 30 min", "2 d 3 h". */
+export function formatDuration(seconds: number): string {
+  const s = Math.max(0, Math.round(seconds));
+  if (s < 60) return `${s} s`;
+  const m = Math.round(s / 60);
+  if (m < 60) return `${m} min`;
+  const h = Math.floor(m / 60);
+  if (h < 24) return m % 60 ? `${h} h ${m % 60} min` : `${h} h`;
+  const d = Math.floor(h / 24);
+  return h % 24 ? `${d} d ${h % 24} h` : `${d} d`;
+}
+
+export interface CostBasis {
+  tone: "ok" | "warn" | "accent" | "neutral";
+  label: string;
+  title: string;
+}
+
+/** Where most of a row's cost comes from, for its badge; null when there is no cost. */
+export function costBasis(row: { cost_real_usd: string; cost_api_equivalent_usd: string; cost_estimated_usd?: string; cost_plan_fees_usd?: string }): CostBasis | null {
+  const real = Number(row.cost_real_usd);
+  const equiv = Number(row.cost_api_equivalent_usd);
+  if (!(real > 0)) {
+    return equiv > 0 ? { tone: "neutral", label: "Plan usage", title: "Covered by a subscription or seat: valued at API list prices, not money spent." } : null;
+  }
+  if (Number(row.cost_plan_fees_usd ?? 0) / real >= 0.5) {
+    return { tone: "accent", label: "Plan fees", title: "Mostly subscription or seat fees." };
+  }
+  if (Number(row.cost_estimated_usd ?? 0) / real >= 0.5) {
+    return { tone: "warn", label: "Estimated", title: "Mostly estimated from list prices, because no vendor reported a cost." };
+  }
+  return { tone: "ok", label: "Billed", title: "Mostly billed or reported by the vendor." };
+}

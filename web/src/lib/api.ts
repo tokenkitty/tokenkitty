@@ -109,6 +109,9 @@ export interface BreakdownRow {
   share: number;
   tokens: Tokens;
   sessions: number;
+  /** Parts of cost_real_usd: estimated from list prices, and plan fees. The rest was billed by the vendor. */
+  cost_estimated_usd: string;
+  cost_plan_fees_usd: string;
 }
 
 export interface Breakdown extends ReportRange {
@@ -131,4 +134,25 @@ export interface Efficiency extends ReportRange {
   min_merged_prs: number;
   merged_prs: number;
   repos: RepoEfficiency[];
+}
+
+/** One session's metadata. Its cost is before reconciliation with vendor billing: rank by it, never add it up (D16). */
+export interface Session {
+  source: string;
+  session_id: string;
+  tool: string;
+  repo: string;
+  person_key: string;
+  person: string;
+  models: string[];
+  started_at: string;
+  last_seen_at: string;
+  duration_seconds: number;
+  events: number;
+  tokens: number;
+  cost_before_reconciliation_usd: string;
+}
+
+export interface Sessions extends ReportRange {
+  sessions: Session[];
 }

@@ -15,6 +15,7 @@ import Budgets from "./pages/Budgets";
 import Login from "./pages/Login";
 import Manage, { type ManageTab } from "./pages/Manage";
 import Overview from "./pages/Overview";
+import SessionsPage from "./pages/SessionsPage";
 
 export default function App({ client }: { client?: QueryClient }) {
   const [queryClient] = useState(() => client ?? createQueryClient());
@@ -60,7 +61,10 @@ interface NavItem {
 const reportPages: Record<string, { title: string; description: string }> = {
   "/": { title: "Overview", description: "What AI coding agents cost, by tool and over time." },
   "/people": { title: "People", description: "Spend per person. Choose a person to see their overview." },
+  "/teams": { title: "Teams", description: "Spend per team, by each person's current team. Choose a team to see its overview." },
   "/repos": { title: "Repos", description: "Spend and cost per merged PR, per repository. Choose a repo to see its overview." },
+  "/models": { title: "Models", description: "Spend per model, including subscription and seat fees. Choose a model to see its overview." },
+  "/sessions": { title: "Sessions", description: "The sessions that cost the most, with what they ran on. Choose a person to see their overview." },
 };
 
 const manageTabs: ManageTab[] = ["people", "teams", "unassigned", "integrations", "organization"];
@@ -89,7 +93,10 @@ export function Dashboard({ me }: { me: Me }) {
   const nav: NavItem[] = [
     { path: "/", label: "Overview", report: true },
     { path: "/people", label: "People", report: true },
+    { path: "/teams", label: "Teams", report: true },
     { path: "/repos", label: "Repos", report: true },
+    { path: "/models", label: "Models", report: true },
+    { path: "/sessions", label: "Sessions", report: true },
     ...(canSeeAlerts
       ? [
           { path: "/budgets", label: "Budgets" },
@@ -126,6 +133,15 @@ export function Dashboard({ me }: { me: Me }) {
     case "/people":
       page = <BreakdownPage dimension="person" name="Person" filterKey="person_id" filters={filters} onSelect={(f) => go("/", f)} />;
       break;
+    case "/teams":
+      page = <BreakdownPage dimension="team" name="Team" filterKey="team_id" filters={filters} onSelect={(f) => go("/", f)} />;
+      break;
+    case "/models":
+      page = <BreakdownPage dimension="model" name="Model" filterKey="model" filters={filters} onSelect={(f) => go("/", f)} />;
+      break;
+    case "/sessions":
+      page = <SessionsPage filters={filters} onSelect={(f) => go("/", f)} />;
+      break;
     case "/repos":
       page = <BreakdownPage dimension="repo" name="Repo" filterKey="repo" filters={filters} onSelect={(f) => go("/", f)} isAdmin={isAdmin} />;
       break;
@@ -148,7 +164,7 @@ export function Dashboard({ me }: { me: Me }) {
         <div className="mx-auto flex h-14 max-w-7xl items-center gap-4 px-4 sm:px-6">
           <button
             type="button"
-            className="-ml-1.5 rounded-md p-1.5 text-(--ink-2) hover:bg-(--surface-2) md:hidden"
+            className="-ml-1.5 rounded-md p-1.5 text-(--ink-2) hover:bg-(--surface-2) lg:hidden"
             aria-label={menuOpen ? "Close menu" : "Open menu"}
             aria-expanded={menuOpen}
             aria-controls="mobile-nav"
@@ -170,7 +186,7 @@ export function Dashboard({ me }: { me: Me }) {
             <img src="/favicon.svg" alt="" width={26} height={26} />
             <span className="truncate font-semibold">{me.org?.name ?? "Tokenkitty"}</span>
           </a>
-          <nav aria-label="Pages" className="hidden items-center gap-0.5 md:flex">
+          <nav aria-label="Pages" className="hidden items-center gap-0.5 lg:flex">
             {nav.map((p) => (
               <a
                 key={p.path}
@@ -204,7 +220,7 @@ export function Dashboard({ me }: { me: Me }) {
           </div>
         </div>
         {menuOpen && (
-          <nav id="mobile-nav" aria-label="Pages" className="tk-fade border-t border-(--border) px-2 py-2 md:hidden">
+          <nav id="mobile-nav" aria-label="Pages" className="tk-fade border-t border-(--border) px-2 py-2 lg:hidden">
             {nav.map((p) => (
               <a
                 key={p.path}
@@ -230,7 +246,7 @@ export function Dashboard({ me }: { me: Me }) {
         {report && !managing && (
           <>
             <PageHeader title={report.title} description={report.description} />
-            <FilterBar filters={filters} tz={tz} onChange={setFilters} />
+            <FilterBar filters={filters} tz={tz} onChange={setFilters} noBilling={path === "/sessions"} />
           </>
         )}
         {page}

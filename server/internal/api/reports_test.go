@@ -23,6 +23,14 @@ type fakeReports struct {
 	totals  store.Totals
 	org     store.OrgInfo
 	eff     []store.RepoEfficiency
+	sess    []store.Session
+	limit   int
+}
+
+func (f *fakeReports) TopSessions(_ context.Context, flt store.Filter, limit int) ([]store.Session, error) {
+	f.filters = append(f.filters, flt)
+	f.limit = limit
+	return f.sess, nil
 }
 
 func (f *fakeReports) Efficiency(_ context.Context, flt store.Filter) ([]store.RepoEfficiency, error) {
