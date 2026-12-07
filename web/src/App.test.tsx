@@ -59,8 +59,10 @@ describe("App", () => {
     client.setQueryData(["me"], me);
     const html = renderToString(<App client={client} />);
     expect(html).toContain("Acme");
-    expect(html).toContain("admin@example.com");
-    expect(html).toContain("Sign out");
+    expect(html).toContain('aria-label="Account: admin@example.com"');
+    expect(html).toContain('aria-label="Open menu"');
+    expect(html).toContain("<h1");
+    expect(html).toContain("Overview");
   });
 });
 
@@ -87,7 +89,7 @@ describe("BreakdownPage", () => {
   it("lists rows, names empty keys and links the CSV with the filters", () => {
     const html = renderToString(
       <QueryClientProvider client={seeded()}>
-        <BreakdownPage dimension="repo" title="Repos" name="Repo" filterKey="repo" filters={filters} onSelect={() => {}} />
+        <BreakdownPage dimension="repo" name="Repo" filterKey="repo" filters={filters} onSelect={() => {}} />
       </QueryClientProvider>,
     );
     expect(html).toContain("No repo");
@@ -129,6 +131,10 @@ describe("Manage", () => {
     expect(html).toContain("ana@example.com");
     expect(html).toContain("Platform");
     expect(html).toContain("Add person");
+    expect(html).toContain('role="tablist"');
+    expect(html).toContain('aria-selected="true"');
+    expect(html).toContain('aria-label="Actions for Ana"');
+    expect(html).toContain("Active");
   });
 
   it("lists teams", () => {
