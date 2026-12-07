@@ -1,0 +1,6 @@
+{
+  "data": {
+    "u0": {"login": "ana-s", "organizationVerifiedDomainEmails": ["ana@acme.com"]},
+    "u1": {"login": "bo", "organizationVerifiedDomainEmails": []}
+  }
+}

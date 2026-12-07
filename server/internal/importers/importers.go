@@ -44,6 +44,14 @@ type Importer interface {
 	Fetch(ctx context.Context, c Credentials, from, to time.Time) ([]event.ImportedEvent, error)
 }
 
+// Syncer is an integration that stores something other than usage events,
+// such as GitHub's merged PRs (M4.2). When an Importer is also a Syncer, runs
+// call Sync instead of Fetch: it stores what it reads itself and reports how
+// many items it read and how many were new or changed.
+type Syncer interface {
+	Sync(ctx context.Context, c Credentials, from, to time.Time) (fetched, changed int, err error)
+}
+
 // Store is what the importers need from storage.
 type Store interface {
 	Integrations(ctx context.Context) ([]store.Integration, error)
@@ -326,10 +334,18 @@ func (s *Service) run(ctx context.Context, imp Importer, creds Credentials) (Res
 		res.From = cursor.Add(-Refetch)
 	}
 
-	events, runErr := imp.Fetch(ctx, creds, res.From, res.To)
-	if runErr == nil {
-		res.Fetched = len(events)
-		res.Ingest, runErr = s.Store.IngestImported(ctx, events)
+	var runErr error
+	if sy, ok := imp.(Syncer); ok {
+		var changed int
+		res.Fetched, changed, runErr = sy.Sync(ctx, creds, res.From, res.To)
+		res.Ingest = store.IngestResult{Accepted: changed, Duplicates: res.Fetched - changed}
+	} else {
+		var events []event.ImportedEvent
+		events, runErr = imp.Fetch(ctx, creds, res.From, res.To)
+		if runErr == nil {
+			res.Fetched = len(events)
+			res.Ingest, runErr = s.Store.IngestImported(ctx, events)
+		}
 	}
 	msg := ""
 	if runErr != nil {

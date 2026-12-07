@@ -21,6 +21,7 @@ type ReportStore interface {
 	Summary(ctx context.Context, f store.Filter) (store.Totals, error)
 	Breakdown(ctx context.Context, f store.Filter, dim string, limit int) ([]store.Row, error)
 	Timeseries(ctx context.Context, f store.Filter, dim, interval string) ([]store.Row, error)
+	Efficiency(ctx context.Context, f store.Filter) ([]store.RepoEfficiency, error)
 }
 
 const (

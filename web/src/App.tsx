@@ -60,7 +60,7 @@ interface NavItem {
 const reportPages: Record<string, { title: string; description: string }> = {
   "/": { title: "Overview", description: "What AI coding agents cost, by tool and over time." },
   "/people": { title: "People", description: "Spend per person. Choose a person to see their overview." },
-  "/repos": { title: "Repos", description: "Spend per repository. Choose a repo to see its overview." },
+  "/repos": { title: "Repos", description: "Spend and cost per merged PR, per repository. Choose a repo to see its overview." },
 };
 
 const manageTabs: ManageTab[] = ["people", "teams", "unassigned", "integrations", "organization"];
@@ -127,7 +127,7 @@ export function Dashboard({ me }: { me: Me }) {
       page = <BreakdownPage dimension="person" name="Person" filterKey="person_id" filters={filters} onSelect={(f) => go("/", f)} />;
       break;
     case "/repos":
-      page = <BreakdownPage dimension="repo" name="Repo" filterKey="repo" filters={filters} onSelect={(f) => go("/", f)} />;
+      page = <BreakdownPage dimension="repo" name="Repo" filterKey="repo" filters={filters} onSelect={(f) => go("/", f)} isAdmin={isAdmin} />;
       break;
     default:
       page = (

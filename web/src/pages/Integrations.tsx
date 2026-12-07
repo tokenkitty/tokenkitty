@@ -29,7 +29,8 @@ export default function IntegrationsTab() {
     <div className="space-y-4">
       <p className="max-w-3xl text-sm text-(--muted)">
         Integrations import usage and cost from vendors' admin APIs every hour, and re-read the last two days because vendors finalize late. Where the
-        same person's usage also comes from their machine, it is counted once, at the vendor's price.
+        same person's usage also comes from their machine, it is counted once, at the vendor's price. GitHub brings in merged pull requests (numbers,
+        authors and merge times only) for the cost per merged PR on the Repos page.
       </p>
       {!secret_key_set && (
         <Notice>

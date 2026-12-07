@@ -22,6 +22,12 @@ type fakeReports struct {
 	rows    []store.Row
 	totals  store.Totals
 	org     store.OrgInfo
+	eff     []store.RepoEfficiency
+}
+
+func (f *fakeReports) Efficiency(_ context.Context, flt store.Filter) ([]store.RepoEfficiency, error) {
+	f.filters = append(f.filters, flt)
+	return f.eff, nil
 }
 
 func (f *fakeReports) OrgInfo(context.Context) (store.OrgInfo, error) { return f.org, nil }

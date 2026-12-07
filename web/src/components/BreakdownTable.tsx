@@ -1,4 +1,4 @@
-import type { BreakdownRow, Dimension } from "../lib/api";
+import type { BreakdownRow, Dimension, RepoEfficiency } from "../lib/api";
 import { formatCount, formatPercent, formatUSD, rowLabel } from "../lib/format";
 import { seriesColor } from "../lib/series";
 import { Empty, table } from "./ui";
@@ -10,16 +10,18 @@ interface Props {
   name: string;
   /** Called when a row is chosen, to filter by it. */
   onSelect?: (row: BreakdownRow) => void;
+  /** Merged PRs per repo, to add the cost per merged PR columns (repos only). */
+  prs?: { byRepo: Map<string, RepoEfficiency>; min: number };
 }
 
 /** Ranked cost per group, with each row's share of the total. */
-export default function BreakdownTable({ dimension, rows, name, onSelect }: Props) {
+export default function BreakdownTable({ dimension, rows, name, onSelect, prs }: Props) {
   if (rows.length === 0) {
     return <Empty title="No usage in this range">Try a longer date range, or clear the filters.</Empty>;
   }
   return (
     <div className={table.wrap}>
-      <table className={`${table.table} min-w-[680px]`}>
+      <table className={`${table.table} ${prs ? "min-w-[860px]" : "min-w-[680px]"}`}>
         <thead>
           <tr className={table.headRow}>
             <th className={table.th}>{name}</th>
@@ -27,6 +29,14 @@ export default function BreakdownTable({ dimension, rows, name, onSelect }: Prop
             <th className={`${table.th} ${table.num}`} title="Subscription and seat plan usage, valued at API list prices">
               API-equivalent
             </th>
+            {prs && (
+              <>
+                <th className={`${table.th} ${table.num}`}>Merged PRs</th>
+                <th className={`${table.th} ${table.num}`} title="All spend in the repo over the range, divided by the PRs merged in it">
+                  Per merged PR
+                </th>
+              </>
+            )}
             <th className={`${table.th} w-44`} title="Share of real plus API-equivalent cost">
               Share
             </th>
@@ -65,6 +75,7 @@ export default function BreakdownTable({ dimension, rows, name, onSelect }: Prop
                 </td>
                 <td className={`${table.td} ${table.num} font-medium`}>{formatUSD(r.cost_real_usd)}</td>
                 <td className={`${table.td} ${table.num} text-(--ink-2)`}>{formatUSD(r.cost_api_equivalent_usd)}</td>
+                {prs && <PRCells e={prs.byRepo.get(r.key)} min={prs.min} />}
                 <td className={table.td}>
                   <span className="flex items-center gap-2">
                     <span className="h-1.5 flex-1 rounded-full bg-(--surface-2)">
@@ -86,5 +97,29 @@ export default function BreakdownTable({ dimension, rows, name, onSelect }: Prop
         </tbody>
       </table>
     </div>
+  );
+}
+
+/** Merged PRs and cost per merged PR: real cost, with the API-equivalent value of plan usage under it. */
+function PRCells({ e, min }: { e: RepoEfficiency | undefined; min: number }) {
+  const merged = e?.merged_prs ?? 0;
+  const real = e?.cost_real_per_pr_usd;
+  const equiv = e?.cost_api_equivalent_per_pr_usd;
+  return (
+    <>
+      <td className={`${table.td} ${table.num} text-(--ink-2)`}>{merged > 0 ? formatCount(merged) : "–"}</td>
+      <td className={`${table.td} ${table.num}`}>
+        {real == null || equiv == null ? (
+          <span className="text-(--muted)" title={merged > 0 ? `Shown from ${min} merged PRs` : "No merged PRs in this range"}>
+            –
+          </span>
+        ) : (
+          <span className="inline-flex flex-col items-end leading-tight">
+            <span className="font-medium">{formatUSD(real)}</span>
+            {Number(equiv) > 0 && <span className="text-xs text-(--muted)">{`${formatUSD(equiv)} API-eq.`}</span>}
+          </span>
+        )}
+      </td>
+    </>
   );
 }
