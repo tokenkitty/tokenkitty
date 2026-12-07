@@ -8,39 +8,57 @@
 
 Your team runs Claude Code, Codex, Cursor and Copilot: four bills, four dashboards. Tokenkitty shows who, which repo and which model is spending, and the cost per merged PR, in one place you host yourself.
 
-> **Status: pre-alpha.** The server, a first dashboard and collectors for Claude Code, Codex, Antigravity and OpenCode work. Vendor API importers, budgets and alerts are next. Expect breaking changes.
+> **Status: alpha.** Collectors for Claude Code, Codex, Antigravity and OpenCode, the vendor importers (Anthropic, OpenAI, Cursor, GitHub Copilot), budgets and alerts, and cost per merged PR work. The vendor importers follow the vendors' documentation but have not yet been checked against live admin accounts. Expect breaking changes before 1.0.
 
-## Try it
+## Try it on your machine
 
-With [Go](https://go.dev/dl/) 1.26 or newer installed:
+Install the collector, then see what your agents cost. It runs offline and sends nothing anywhere.
 
 ```sh
-git clone https://github.com/tokenkitty/tokenkitty.git
-cd tokenkitty
-go run ./cmd/tokenkitty local --since 7d
+# macOS or Linux
+curl -fsSL https://raw.githubusercontent.com/tokenkitty/tokenkitty/main/install/install.sh | sh
 ```
 
-It reads Claude Code's local logs and prints your usage by day, model and repo, with an estimated cost at API list prices. It runs offline and sends nothing anywhere. Use `--since 30d`, `--since 24h` or `--since 2026-11-01` for other periods, and `--pricing my-prices.yaml` to use your own price table.
+```powershell
+# Windows (PowerShell)
+irm https://raw.githubusercontent.com/tokenkitty/tokenkitty/main/install/install.ps1 | iex
+```
+
+```sh
+tokenkitty local --since 7d
+```
+
+It reads your agents' local logs and prints usage by day, model and repo, with an estimated cost at API list prices. Use `--since 30d`, `--since 24h` or `--since 2026-11-01` for other periods. The installers download from the latest [release](https://github.com/tokenkitty/tokenkitty/releases) and check its SHA-256 checksum first; [install/README.md](install/README.md) covers options, updates and uninstalling.
 
 ## Run the server
 
 With [Docker](https://docs.docker.com/get-docker/) installed:
 
 ```sh
+git clone https://github.com/tokenkitty/tokenkitty.git && cd tokenkitty
 cp deploy/.env.example deploy/.env
 # edit deploy/.env: set POSTGRES_PASSWORD, TOKENKITTY_ADMIN_EMAIL and TOKENKITTY_ADMIN_PASSWORD
 docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 ```
 
-Open http://localhost:8080 and sign in with the admin email and password. To connect a developer machine, create an enrollment code on the server and enroll the machine with it:
+Open http://localhost:8080 and sign in with the admin email and password. Releases also publish the server image as `ghcr.io/tokenkitty/tokenkitty-server`.
+
+## Connect developer machines
+
+Create an enrollment code on the server:
 
 ```sh
-docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec server /tokenkitty-server admin create-enroll-code
-go run ./cmd/tokenkitty enroll --server http://localhost:8080 --code ENR-… --email you@example.com
-go run ./cmd/tokenkitty scan
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec server /tokenkitty-server admin create-enroll-code --uses 0 --expires 30d
 ```
 
-`tokenkitty install-service` keeps sending new usage in the background. Add dashboard accounts with `tokenkitty-server admin create-user --email … --role viewer` (roles: `admin`, `viewer`, and `self` for people who should see only their own usage).
+Then, on each developer machine, two commands: install, and enroll. Enrolling also starts a background service (a Scheduled Task on Windows, a launchd agent on macOS, a systemd user unit on Linux) that sends new usage every few minutes.
+
+```sh
+curl -fsSL https://raw.githubusercontent.com/tokenkitty/tokenkitty/main/install/install.sh | sh   # or install.ps1 on Windows
+tokenkitty enroll --server https://tokenkitty.example.com --code ENR-… --email you@example.com
+```
+
+`tokenkitty status` shows what it found and when it last sent. To roll it out with Intune, Jamf or Kandji, see [install/README.md](install/README.md#device-management-mdm). Add dashboard accounts with `tokenkitty-server admin create-user --email … --role viewer` (roles: `admin`, `viewer`, and `self` for people who should see only their own usage).
 
 The server listens on 127.0.0.1 only. Put it behind a reverse proxy with HTTPS before other machines use it.
 

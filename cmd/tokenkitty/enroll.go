@@ -23,6 +23,7 @@ func runEnroll(ctx context.Context, args []string, d deps) error {
 	code := flags.String("code", "", "the enrollment code from your admin")
 	email := flags.String("email", "", "your work email; usage from this machine is attributed to it")
 	force := flags.Bool("force", false, "enroll again even if this machine is already enrolled")
+	noService := flags.Bool("no-service", false, "only enroll; do not start sending usage in the background")
 	if err := flags.Parse(args); err != nil {
 		return err
 	}
@@ -66,6 +67,18 @@ func runEnroll(ctx context.Context, args []string, d deps) error {
 	}
 
 	fmt.Fprintf(d.stdout, "Enrolled this machine with %s as device %s.\nSettings saved to %s\n", baseURL, res.DeviceID, path)
+	if *noService || d.installService == nil {
+		fmt.Fprintln(d.stdout, "Start sending usage in the background with: tokenkitty install-service")
+		return nil
+	}
+	// the enrollment stands even if the service cannot be set up
+	msg, err := d.installService(d)
+	if err != nil {
+		fmt.Fprintf(d.stderr, "warning: enrolled, but the background service could not be set up: %v\nTry again with: tokenkitty install-service\n", err)
+		return nil
+	}
+	fmt.Fprintln(d.stdout, msg)
+	fmt.Fprintln(d.stdout, "Usage is now sent every few minutes. Check it with: tokenkitty status")
 	return nil
 }
 
