@@ -39,6 +39,8 @@ type Options struct {
 	Channels ChannelService
 	// Alerts serves the alert history and the runaway-session rule. Mounted only together with Users.
 	Alerts AlertStore
+	// MyData shows a signed-in user what is stored about them. Mounted only together with Users.
+	MyData MyDataStore
 }
 
 // NewHandler returns the server's root HTTP handler.
@@ -94,6 +96,9 @@ func NewHandler(o Options) http.Handler {
 		}
 		if o.Alerts != nil {
 			mountAlerts(mux, o)
+		}
+		if o.MyData != nil {
+			mux.HandleFunc("GET /api/v1/me/data", requireUser(o, myDataHandler(o)))
 		}
 	}
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {

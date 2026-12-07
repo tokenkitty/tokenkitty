@@ -27,12 +27,14 @@ interface Props {
   filters: Filters;
   tz: string;
   onChange: (f: Filters) => void;
+  /** Leave out the team filter: a developer sees only their own usage. */
+  noTeam?: boolean;
   /** Leave out the billing filter, for reports it does not apply to (sessions). */
   noBilling?: boolean;
 }
 
 /** One row of filters above every report: date range, tool, team, billing, and chips for click-through filters. */
-export default function FilterBar({ filters, tz, onChange, noBilling = false }: Props) {
+export default function FilterBar({ filters, tz, onChange, noBilling = false, noTeam = false }: Props) {
   const preset = activePreset(filters, tz);
   const [custom, setCustom] = useState(preset === "custom");
   const range = effectiveRange(filters, tz);
@@ -117,7 +119,7 @@ export default function FilterBar({ filters, tz, onChange, noBilling = false }: 
           ))}
       </Select>
 
-      {teamRows.length > 0 && (
+      {!noTeam && teamRows.length > 0 && (
         <Select aria-label="Team" value={filters.lists.team_id[0] ?? ""} onChange={(e) => single("team_id", e.target.value)}>
           <option value="">All teams</option>
           {teamRows.map((r) => (

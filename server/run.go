@@ -142,6 +142,7 @@ func serve(ctx context.Context, getenv func(string) string, logOut io.Writer) er
 			Budgets:      st,
 			Channels:     channels,
 			Alerts:       st,
+			MyData:       st,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,

@@ -156,3 +156,52 @@ export interface Session {
 export interface Sessions extends ReportRange {
   sessions: Session[];
 }
+
+/** A device, email, key or login linked to the signed-in user's person. */
+export interface MyIdentity {
+  kind: "device" | "email" | "vendor_user" | "api_key" | "github_login" | "unknown";
+  value: string;
+  device_os: string | null;
+  first_seen_at: string;
+  last_used_on: string | null;
+}
+
+/** One usage event, every column as stored (D62). */
+export interface StoredEvent {
+  event_id: string;
+  source: string;
+  tool: string;
+  origin: string;
+  granularity: string;
+  occurred_at: string;
+  session_id: string | null;
+  repo: string;
+  model: string;
+  provider: string;
+  actor: string;
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_tokens: number;
+  cache_write_tokens: number;
+  cache_write_1h_tokens: number;
+  reasoning_tokens: number;
+  requests: number;
+  cost_reported_usd: string | null;
+  cost_estimated_usd: string | null;
+  pricing_version: string | null;
+  billing_mode: string;
+  plan: string | null;
+  collector_version: string | null;
+  source_version: string | null;
+  ingested_at: string;
+}
+
+export type MyData =
+  | { linked: false }
+  | {
+      linked: true;
+      person: { display_name: string; primary_email: string | null; team: string | null };
+      identities: MyIdentity[];
+      events: { count: number; first_at: string | null; last_at: string | null };
+      recent_events: StoredEvent[];
+    };
