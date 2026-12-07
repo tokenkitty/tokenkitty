@@ -26,6 +26,8 @@ class Handler(BaseHTTPRequestHandler):
         return self.headers.get("Authorization") == "Bearer " + TOKEN
 
     def do_GET(self):
+        if self.path == "/healthz":
+            return self.reply(200, {"server": "tokenkitty-fake"})
         if self.path == "/api/v1/device" and self.authorized():
             return self.reply(200, {"device_id": "dev-ci", "enrolled_at": "2026-12-07T00:00:00Z"})
         self.reply(401 if self.path == "/api/v1/device" else 404, {"error": {"code": "unauthorized", "message": "no"}})
@@ -46,9 +48,12 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(200, {"accepted": len(events), "duplicates": 0, "rejected": []})
         self.reply(404, {"error": {"code": "not_found", "message": "no"}})
 
-    def log_message(self, *args):
-        pass
+    def log_message(self, fmt, *args):
+        # to stderr, so CI can print it when a step fails
+        print("fake server:", fmt % args, file=sys.stderr, flush=True)
 
 
 if __name__ == "__main__":
-    ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Handler).serve_forever()
+    server = ThreadingHTTPServer(("127.0.0.1", int(sys.argv[1])), Handler)
+    print(f"fake server: listening on 127.0.0.1:{sys.argv[1]}", file=sys.stderr, flush=True)
+    server.serve_forever()

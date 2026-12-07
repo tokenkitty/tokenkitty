@@ -203,12 +203,15 @@ jobs:
         env:
           TOKENKITTY_INSTALL_DIR: ${{ runner.temp }}/tk-bin
         run: |
-          python3 install/testdata/fake_server.py 8770 &
-          sleep 1
+          python3 -u install/testdata/fake_server.py 18770 2>fake.log &
+          trap 'echo "--- fake server log"; cat fake.log' EXIT
+          # wait until our stand-in answers, not just anything on the port
+          for i in $(seq 1 40); do curl -fsS http://127.0.0.1:18770/healthz 2>/dev/null | grep -q tokenkitty-fake && break; sleep 0.5; done
+          curl -fsS http://127.0.0.1:18770/healthz
           tk="$TOKENKITTY_INSTALL_DIR/tokenkitty"
-          "$tk" enroll --server http://127.0.0.1:8770 --code ENR-CI --email ci@example.com 2>&1 | tee enroll.txt
+          "$tk" enroll --server http://127.0.0.1:18770 --code ENR-CI --email ci@example.com 2>&1 | tee enroll.txt
           "$tk" status --offline | tee status.txt
-          grep -q "127.0.0.1:8770" status.txt
+          grep -q "127.0.0.1:18770" status.txt
           if [ "$RUNNER_OS" = macOS ]; then
             launchctl list | grep -q dev.tokenkitty.collector
           elif grep -q "background service could not be set up" enroll.txt; then
@@ -223,14 +226,20 @@ jobs:
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          $server = Start-Process python -ArgumentList 'install/testdata/fake_server.py', '8770' -PassThru -WindowStyle Hidden
-          Start-Sleep -Seconds 1
+          $server = Start-Process python -ArgumentList '-u', 'install/testdata/fake_server.py', '18770' -PassThru -WindowStyle Hidden -RedirectStandardError fake.log
+          # wait until our stand-in answers, not just anything on the port
+          $ok = $false
+          foreach ($i in 1..40) {
+            try { if ((Invoke-RestMethod http://127.0.0.1:18770/healthz).server -eq 'tokenkitty-fake') { $ok = $true; break } } catch {}
+            Start-Sleep -Milliseconds 500
+          }
+          if (-not $ok) { Get-Content fake.log; throw 'the stand-in server did not start' }
           $tk = Join-Path $env:RUNNER_TEMP 'tk-bin\tokenkitty.exe'
-          & $tk enroll --server http://127.0.0.1:8770 --code ENR-CI --email ci@example.com
+          & $tk enroll --server http://127.0.0.1:18770 --code ENR-CI --email ci@example.com
           if ($LASTEXITCODE -ne 0) { throw "enroll failed: $LASTEXITCODE" }
           $status = & $tk status --offline | Out-String
           Write-Host $status
-          if ($status -notmatch '127.0.0.1:8770') { throw 'status does not show the server' }
+          if ($status -notmatch '127.0.0.1:18770') { throw 'status does not show the server' }
           schtasks /Query /TN "Tokenkitty Collector"
           if ($LASTEXITCODE -ne 0) { throw 'the scheduled task was not created' }
           & $tk uninstall-service
