@@ -46,6 +46,17 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 
 Open `http://localhost:8080` and sign in with the admin email and password. The server image is also published, as `ghcr.io/tokenkitty/tokenkitty-server`.
 
+::: tip Want to look around first?
+On a new server with nothing connected yet, you can fill it with invented data for a made-up company: 12 developers in 3 teams, 60 days of usage across all the tools, vendor billing, merged pull requests, budgets and an alert.
+
+```sh
+docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec server \
+  /tokenkitty-server admin seed-demo --yes
+```
+
+It only works on an **empty** server (no people, teams or devices), so it can't mix invented data into real data. Every person uses the reserved domain `acme.example`. To start over, run `docker compose -f deploy/docker-compose.yml --env-file deploy/.env down -v`, which also deletes the database.
+:::
+
 ::: warning Before other people use it
 The server listens on `127.0.0.1` only, and it refuses plain HTTP from other machines. To let your team reach it, put it behind a reverse proxy with HTTPS. [Run the server](./server) shows how.
 :::
