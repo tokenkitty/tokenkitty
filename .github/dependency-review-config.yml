@@ -1,0 +1,22 @@
+# Checked on every pull request by the "dependency review" job in ci.yml.
+# Tokenkitty is Apache-2.0: new dependencies must use a permissive license,
+# or MPL-2.0 (file-level copyleft, fine for unmodified libraries).
+# Copyleft licenses such as GPL, LGPL, AGPL and SSPL are not on the list.
+fail-on-severity: moderate
+allow-licenses:
+  - 0BSD
+  - Apache-2.0
+  - BlueOak-1.0.0
+  - BSD-2-Clause
+  - BSD-2-Clause-Views
+  - BSD-3-Clause
+  - CC-BY-4.0 # data only (caniuse-lite)
+  - CC0-1.0
+  - ISC
+  - LicenseRef-scancode-google-patent-license-golang
+  - MIT
+  - MPL-2.0
+  - PostgreSQL
+  - Python-2.0
+  - Unlicense
+  - Zlib
