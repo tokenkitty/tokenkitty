@@ -4,6 +4,10 @@ The [quickstart](./) got the server running on your own machine. This page is fo
 
 The server is one program with the dashboard built in, plus a Postgres 16 database. The Compose file in `deploy/` runs both. Settings are environment variables, which Compose reads from `deploy/.env`.
 
+::: tip In short
+Run the Compose file, put a reverse proxy with HTTPS in front of it, set `TOKENKITTY_BASE_URL`, and create accounts. Everything else on this page is optional.
+:::
+
 ## Put it behind HTTPS
 
 The server refuses plain HTTP from any machine but its own: a request over HTTP from the network gets `403 https_required`. Passwords, session cookies and device tokens must not cross a network unencrypted.

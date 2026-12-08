@@ -1,5 +1,14 @@
 # Codex
 
+<div class="badges">
+
+<Badge type="tip" text="Codex 0.115 to 0.169" />
+<Badge type="info" text="Windows 11" />
+<Badge type="info" text="Within 0.03% of ccusage" />
+<Badge type="warning" text="macOS and Linux not yet confirmed on real machines" />
+
+</div>
+
 Reads OpenAI Codex usage from the session logs it writes locally.
 
 **Tested with** Codex 0.115 to 0.169 (the VS Code extension) on Windows 11: 41 real sessions across nine models. Totals match [ccusage](https://github.com/ryoppippi/ccusage) 20.1.2 within 0.03%. The difference is a few billed calls that ccusage doesn't count, explained below. ccusage was only a reference: this parser shares no code with it.

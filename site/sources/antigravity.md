@@ -1,5 +1,14 @@
 # Antigravity
 
+<div class="badges">
+
+<Badge type="tip" text="Antigravity IDE, December 2026" />
+<Badge type="info" text="Windows 11" />
+<Badge type="info" text="Checked against a second implementation" />
+<Badge type="warning" text="Needs the app to be running" />
+
+</div>
+
 Reads Google Antigravity usage from the running app.
 
 **Tested with** Antigravity IDE (December 2026) on Windows 11: 108 real conversations from November 2025 to December 2026, across Gemini and Claude models. Two separate implementations of the rules below, this parser and a throwaway script, produced the same totals: 8,603 calls, with identical token counts in every column. No reference tool reads this version of the app, so there was nothing else to compare with.

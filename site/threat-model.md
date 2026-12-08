@@ -2,6 +2,10 @@
 
 This page says what Tokenkitty protects, from whom, and where the protection stops. It is written to be checked: if a statement here doesn't match what you see, please [report it](#reporting-a-problem).
 
+::: tip In short
+Tokenkitty holds little: usage metadata, never content. A stolen device token can only add false events for one device. What is most worth protecting is your vendor API keys, and anyone who controls the running server can read them. Passwords and tokens are stored only as hashes.
+:::
+
 ## What is at stake
 
 Tokenkitty deliberately holds **little**. It never collects prompts, responses, code, file paths or commands ([What we collect](./what-we-collect)), so there is nothing like that to steal. What it does hold:

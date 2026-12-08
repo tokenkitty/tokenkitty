@@ -1,5 +1,14 @@
 # Claude Code
 
+<div class="badges">
+
+<Badge type="tip" text="Claude Code 2.1.247" />
+<Badge type="info" text="Windows 11" />
+<Badge type="info" text="Matches ccusage exactly" />
+<Badge type="warning" text="macOS and Linux not yet confirmed on real machines" />
+
+</div>
+
 Reads Claude Code usage from the session logs it writes locally.
 
 **Tested with** Claude Code 2.1.247 on Windows 11. Totals matched [ccusage](https://github.com/ryoppippi/ccusage) 20.1.2 exactly on 18,012 events. ccusage was only a reference: this parser shares no code with it.
