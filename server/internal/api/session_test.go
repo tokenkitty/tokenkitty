@@ -19,6 +19,7 @@ type fakeUsers struct {
 	users    map[string]store.User // by email
 	sessions map[string]string     // token hash -> email
 	err      error
+	failed   []string // emails of failed sign-ins, as audited
 }
 
 func newFakeUsers() *fakeUsers {
@@ -67,6 +68,11 @@ func (f *fakeUsers) UserBySession(_ context.Context, hash string) (store.User, e
 
 func (f *fakeUsers) DeleteSession(_ context.Context, hash string) error {
 	delete(f.sessions, hash)
+	return nil
+}
+
+func (f *fakeUsers) LoginFailed(_ context.Context, email string) error {
+	f.failed = append(f.failed, email)
 	return nil
 }
 
@@ -194,9 +200,14 @@ func TestLoginRejected(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			rec := login(userHandler(newFakeUsers()), tc.body)
+			users := newFakeUsers()
+			rec := login(userHandler(users), tc.body)
 			if rec.Code != tc.status || !strings.Contains(rec.Body.String(), `"code":"`+tc.code+`"`) {
 				t.Errorf("got %d %s, want %d %s", rec.Code, rec.Body, tc.status, tc.code)
+			}
+			// wrong credentials are audited, malformed requests are not
+			if audited := len(users.failed) == 1; audited != (tc.status == 401) {
+				t.Errorf("audited failures %v", users.failed)
 			}
 			if len(rec.Result().Cookies()) != 0 {
 				t.Error("cookie set on a failed login")

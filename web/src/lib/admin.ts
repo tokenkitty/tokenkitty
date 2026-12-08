@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api } from "./api";
 
 // People, teams and actors (admins only). Changes apply to past reports at
@@ -232,4 +232,62 @@ export function useRunIntegration() {
 /** Only the fields that were typed in: empty inputs keep the saved values. */
 export function typedValues(values: Record<string, string>): Record<string, string> {
   return Object.fromEntries(Object.entries(values).filter(([, v]) => v.trim() !== "").map(([k, v]) => [k, v.trim()]));
+}
+
+export interface AuditEntry {
+  id: number;
+  at: string;
+  /** null: the server's command line or first start, or nobody signed in */
+  user: string | null;
+  /** a user did it whose account has since been deleted */
+  user_deleted: boolean;
+  action: string;
+  details: Record<string, unknown>;
+}
+
+interface AuditPage {
+  entries: AuditEntry[];
+  next_before: number | null;
+}
+
+/** The audit log, newest first, a page at a time. */
+export function useAudit() {
+  return useInfiniteQuery({
+    queryKey: ["admin", "audit"],
+    queryFn: ({ pageParam }) => api<AuditPage>(`/api/v1/audit?limit=100${pageParam ? `&before=${pageParam}` : ""}`),
+    initialPageParam: 0,
+    getNextPageParam: (last) => last.next_before ?? undefined,
+  });
+}
+
+const auditActions: Record<string, string> = {
+  "auth.login": "Signed in",
+  "auth.login_failed": "Failed sign-in",
+  "user.create": "Created an account",
+  "user.password_reset": "Reset a password",
+  "enroll_code.create": "Created an enrollment code",
+  "enroll_code.revoke": "Revoked an enrollment code",
+  "device.revoke": "Revoked a device",
+  "person.create": "Added a person",
+  "person.update": "Changed a person",
+  "person.delete": "Deleted a person",
+  "team.create": "Added a team",
+  "team.update": "Changed a team",
+  "team.delete": "Deleted a team",
+  "actor.map": "Linked a device or key",
+  "org.reporting_tz": "Changed the reporting time zone",
+  "integration.save": "Saved an integration",
+  "integration.delete": "Removed an integration",
+  "budget.create": "Added a budget",
+  "budget.update": "Changed a budget",
+  "budget.delete": "Deleted a budget",
+  "channel.create": "Added an alert channel",
+  "channel.update": "Changed an alert channel",
+  "channel.delete": "Deleted an alert channel",
+  "runaway_rule.update": "Changed the runaway session rule",
+};
+
+/** "budget.create" → "Added a budget"; unknown actions are shown as they are. */
+export function auditAction(action: string): string {
+  return auditActions[action] ?? action;
 }

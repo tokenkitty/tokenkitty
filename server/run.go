@@ -104,6 +104,8 @@ func serve(ctx context.Context, getenv func(string) string, logOut io.Writer) er
 	}
 
 	st := store.New(db, org.ID, pricing.Default())
+	st.RawRetention = time.Duration(cfg.RawRetentionDays) * 24 * time.Hour
+	go deleteOldEvents(ctx, st, logger)
 	var box *auth.Box
 	if cfg.SecretKey != "" {
 		if box, err = auth.NewBox(cfg.SecretKey); err != nil {
@@ -144,6 +146,8 @@ func serve(ctx context.Context, getenv func(string) string, logOut io.Writer) er
 			Alerts:       st,
 			MyData:       st,
 			InsecureDev:  cfg.InsecureDev,
+			RawRetention: st.RawRetention,
+			Audit:        st,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,
@@ -170,6 +174,27 @@ func serve(ctx context.Context, getenv func(string) string, logOut io.Writer) er
 		return err
 	}
 	return nil
+}
+
+// deleteOldEvents deletes raw usage events past the retention period now and
+// then once a day (D65). Daily totals and sessions are kept.
+func deleteOldEvents(ctx context.Context, st *store.Store, logger *slog.Logger) {
+	t := time.NewTicker(24 * time.Hour)
+	defer t.Stop()
+	for {
+		n, err := st.DeleteOldEvents(ctx)
+		switch {
+		case err != nil && ctx.Err() == nil:
+			logger.Error("delete old raw events failed", "err", err)
+		case n > 0:
+			logger.Info("deleted old raw events", "events", n, "kept_days", int(st.RawRetention.Hours()/24))
+		}
+		select {
+		case <-ctx.Done():
+			return
+		case <-t.C:
+		}
+	}
 }
 
 // bootstrapAdmin creates the first dashboard admin from the environment when

@@ -77,7 +77,9 @@ func isForeignKey(err error) bool {
 }
 
 // audit records an admin change in the audit log.
-func audit(ctx context.Context, tx pgx.Tx, userID, action string, details map[string]any) error {
+func audit(ctx context.Context, tx interface {
+	Exec(context.Context, string, ...any) (pgconn.CommandTag, error)
+}, userID, action string, details map[string]any) error {
 	b, err := json.Marshal(details)
 	if err != nil {
 		return err

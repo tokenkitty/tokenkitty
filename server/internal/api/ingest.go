@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/tokenkitty/tokenkitty/pkg/event"
 	"github.com/tokenkitty/tokenkitty/server/internal/store"
@@ -94,6 +95,11 @@ func ingestHandler(o Options) http.HandlerFunc {
 			}
 			if e.Origin != event.OriginLocal {
 				resp.Rejected = append(resp.Rejected, rejected{Index: i, Reason: "origin: only local events can be sent; api events are imported by the server"})
+				continue
+			}
+			// raw events this old are deleted, so storing it could count it twice (D65)
+			if o.RawRetention > 0 && e.OccurredAt.Before(time.Now().Add(-o.RawRetention)) {
+				resp.Rejected = append(resp.Rejected, rejected{Index: i, Reason: fmt.Sprintf("occurred_at: older than the %d days of raw usage this server keeps", int(o.RawRetention.Hours()/24))})
 				continue
 			}
 			valid = append(valid, e)

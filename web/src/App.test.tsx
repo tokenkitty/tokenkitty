@@ -357,6 +357,36 @@ describe("Manage", () => {
     expect(html).toContain("New person");
   });
 
+  it("shows the audit log with readable actions", () => {
+    const client = admin();
+    client.setQueryData(["admin", "audit"], {
+      pageParams: [0],
+      pages: [
+        {
+          next_before: 7,
+          entries: [
+            { id: 9, at: "2026-12-07T10:00:00Z", user: "admin@example.com", user_deleted: false, action: "budget.create", details: { budget_id: "b1" } },
+            { id: 8, at: "2026-12-07T09:00:00Z", user: null, user_deleted: false, action: "auth.login_failed", details: { email: "x@example.com" } },
+            { id: 7, at: "2026-12-07T08:00:00Z", user: null, user_deleted: true, action: "some.future_action", details: {} },
+          ],
+        },
+      ],
+    });
+    const html = renderToString(
+      <QueryClientProvider client={client}>
+        <Manage tab="audit" onTab={() => {}} />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain("Added a budget");
+    expect(html).toContain("Failed sign-in");
+    expect(html).toContain("email: x@example.com");
+    expect(html).toContain("budget id: b1");
+    expect(html).toContain(">Server<");
+    expect(html).toContain(">Deleted account<");
+    expect(html).toContain("some.future_action");
+    expect(html).toContain("Load older");
+  });
+
   it("shows the reporting time zone and where a rebuild started", () => {
     const client = admin();
     client.setQueryData(["admin", "org"], { name: "Acme", reporting_tz: "Africa/Addis_Ababa", rollup_rebuilt_from: "2026-06-05" });

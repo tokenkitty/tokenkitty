@@ -10,6 +10,8 @@ import (
 	"path"
 	"strings"
 	"time"
+
+	"github.com/tokenkitty/tokenkitty/server/internal/store"
 )
 
 // Options configure the handler.
@@ -43,6 +45,10 @@ type Options struct {
 	MyData MyDataStore
 	// InsecureDev serves plain HTTP to other machines (TOKENKITTY_INSECURE_DEV=1, test setups only).
 	InsecureDev bool
+	// RawRetention is how long raw usage events are kept; older ones are refused at ingest.
+	RawRetention time.Duration
+	// Audit serves the audit log (admins only). Mounted only together with Users.
+	Audit AuditStore
 }
 
 // NewHandler returns the server's root HTTP handler.
@@ -106,6 +112,9 @@ func NewHandler(o Options) http.Handler {
 		}
 		if o.MyData != nil {
 			mux.HandleFunc("GET /api/v1/me/data", requireUser(o, myDataHandler(o)))
+		}
+		if o.Audit != nil {
+			mux.HandleFunc("GET /api/v1/audit", requireUser(o, auditHandler(o), store.RoleAdmin))
 		}
 	}
 	mux.HandleFunc("/api/", func(w http.ResponseWriter, _ *http.Request) {

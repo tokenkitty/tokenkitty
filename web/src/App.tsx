@@ -70,7 +70,7 @@ const reportPages: Record<string, { title: string; description: string }> = {
   "/sessions": { title: "Sessions", description: "The sessions that cost the most, with what they ran on. Choose a person to see their overview." },
 };
 
-const manageTabs: ManageTab[] = ["people", "teams", "unassigned", "integrations", "organization"];
+const manageTabs: ManageTab[] = ["people", "teams", "unassigned", "integrations", "organization", "audit"];
 
 export function Dashboard({ me }: { me: Me }) {
   const { path, search } = useLocation();

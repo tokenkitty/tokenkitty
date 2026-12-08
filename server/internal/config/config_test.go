@@ -15,29 +15,30 @@ func TestLoadDefaults(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.ListenAddr != ":8080" || c.OrgName != "Tokenkitty" || c.ReportingTZ != "UTC" || c.LogLevel != slog.LevelInfo || c.InsecureDev || c.BaseURL != "" {
+	if c.ListenAddr != ":8080" || c.OrgName != "Tokenkitty" || c.ReportingTZ != "UTC" || c.LogLevel != slog.LevelInfo || c.InsecureDev || c.BaseURL != "" || c.RawRetentionDays != 90 {
 		t.Errorf("defaults = %+v", c)
 	}
 }
 
 func TestLoadValues(t *testing.T) {
 	c, err := Load(env(map[string]string{
-		"DATABASE_URL":              "postgres://db/tk",
-		"TOKENKITTY_LISTEN_ADDR":    "127.0.0.1:9000",
-		"TOKENKITTY_ORG_NAME":       "Acme",
-		"TOKENKITTY_REPORTING_TZ":   "Africa/Addis_Ababa",
-		"TOKENKITTY_LOG_LEVEL":      "debug",
-		"TOKENKITTY_ADMIN_EMAIL":    " Admin@Example.com ",
-		"TOKENKITTY_ADMIN_PASSWORD": " spaces are kept ",
-		"TOKENKITTY_BASE_URL":       "https://tokenkitty.example.com/",
-		"TOKENKITTY_INSECURE_DEV":   "1",
+		"DATABASE_URL":                  "postgres://db/tk",
+		"TOKENKITTY_LISTEN_ADDR":        "127.0.0.1:9000",
+		"TOKENKITTY_ORG_NAME":           "Acme",
+		"TOKENKITTY_REPORTING_TZ":       "Africa/Addis_Ababa",
+		"TOKENKITTY_LOG_LEVEL":          "debug",
+		"TOKENKITTY_ADMIN_EMAIL":        " Admin@Example.com ",
+		"TOKENKITTY_ADMIN_PASSWORD":     " spaces are kept ",
+		"TOKENKITTY_BASE_URL":           "https://tokenkitty.example.com/",
+		"TOKENKITTY_INSECURE_DEV":       "1",
+		"TOKENKITTY_RAW_RETENTION_DAYS": "180",
 	}))
 	if err != nil {
 		t.Fatal(err)
 	}
 	if c.ListenAddr != "127.0.0.1:9000" || c.OrgName != "Acme" || c.ReportingTZ != "Africa/Addis_Ababa" || c.LogLevel != slog.LevelDebug ||
 		c.AdminEmail != "admin@example.com" || c.AdminPassword != " spaces are kept " ||
-		c.BaseURL != "https://tokenkitty.example.com" || !c.InsecureDev {
+		c.BaseURL != "https://tokenkitty.example.com" || !c.InsecureDev || c.RawRetentionDays != 180 {
 		t.Errorf("config = %+v", c)
 	}
 }
@@ -63,6 +64,8 @@ func TestLoadErrors(t *testing.T) {
 		{"base url without scheme", map[string]string{"DATABASE_URL": "x", "TOKENKITTY_BASE_URL": "tokenkitty.example.com"}, []string{"TOKENKITTY_BASE_URL"}},
 		{"base url with query", map[string]string{"DATABASE_URL": "x", "TOKENKITTY_BASE_URL": "https://tk.example.com/?a=1"}, []string{"TOKENKITTY_BASE_URL"}},
 		{"base url with password", map[string]string{"DATABASE_URL": "x", "TOKENKITTY_BASE_URL": "https://u:p@tk.example.com"}, []string{"TOKENKITTY_BASE_URL"}},
+		{"retention too short", map[string]string{"DATABASE_URL": "x", "TOKENKITTY_RAW_RETENTION_DAYS": "7"}, []string{"TOKENKITTY_RAW_RETENTION_DAYS"}},
+		{"retention not a number", map[string]string{"DATABASE_URL": "x", "TOKENKITTY_RAW_RETENTION_DAYS": "90d"}, []string{"TOKENKITTY_RAW_RETENTION_DAYS"}},
 		{"bad insecure flag", map[string]string{"DATABASE_URL": "x", "TOKENKITTY_INSECURE_DEV": "yes please"}, []string{"TOKENKITTY_INSECURE_DEV"}},
 		{"several at once", map[string]string{"TOKENKITTY_LOG_LEVEL": "loud"}, []string{"DATABASE_URL", "TOKENKITTY_LOG_LEVEL"}},
 	}
