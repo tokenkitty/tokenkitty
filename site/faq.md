@@ -18,7 +18,7 @@ On developer machines: Claude Code, Codex, OpenCode and Antigravity. From vendor
 
 ## Does it work on Windows?
 
-Yes. Windows is a first-class target: the collector, the installer and the background service all run there, and the log readers were verified against real logs on Windows 11 first. macOS and Linux are supported too, with their locations checked by tests but not yet against real machines. See the [note on sources](./sources/).
+Yes. Windows is a first-class target: the collector, the installer and the background service all run there. macOS and Linux are supported too. See [how the sources were checked](./sources/) for what has been tried on real machines.
 
 ## I'm on a subscription. Why does the dashboard show real cost?
 

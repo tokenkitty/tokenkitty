@@ -3,9 +3,7 @@
 <div class="badges">
 
 <Badge type="tip" text="OpenCode 1.1.65 to 1.17.9" />
-<Badge type="info" text="Windows 11" />
 <Badge type="info" text="Matches ccusage except reasoning tokens" />
-<Badge type="warning" text="macOS and Linux not yet confirmed on real machines" />
 
 </div>
 

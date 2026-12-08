@@ -3,9 +3,7 @@
 <div class="badges">
 
 <Badge type="tip" text="Codex 0.115 to 0.169" />
-<Badge type="info" text="Windows 11" />
 <Badge type="info" text="Within 0.03% of ccusage" />
-<Badge type="warning" text="macOS and Linux not yet confirmed on real machines" />
 
 </div>
 

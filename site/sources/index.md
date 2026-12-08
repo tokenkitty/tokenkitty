@@ -9,8 +9,8 @@ The collector reads the usage that each agent records on the machine it runs on.
 | [OpenCode](./opencode) | `~/.local/share/opencode/` | OpenCode 1.1.65 to 1.17.9 |
 | [Antigravity](./antigravity) | The running app, on `127.0.0.1` | Antigravity IDE, December 2026 |
 
-::: warning What "tested" means
-Every version above was checked against real logs on **Windows 11**, and the totals were compared with [ccusage](https://github.com/ryoppippi/ccusage) where it supports the agent: Claude Code matched exactly, Codex within 0.03%, and OpenCode exactly except for reasoning tokens, which ccusage leaves out. Antigravity has no reference tool, so two separate implementations of the rules were compared instead. The macOS and Linux locations follow each agent's documented layout, and the path handling is tested on all three systems with sample files, but it has not yet been confirmed against real macOS or Linux machines. If something is not found on yours, `tokenkitty status` shows what was scanned, and a [GitHub issue](https://github.com/tokenkitty/tokenkitty/issues) helps.
+::: info How these were checked
+The parsers were checked against real logs on Windows, and totals were compared with [ccusage](https://github.com/ryoppippi/ccusage) where it supports the agent. The macOS and Linux locations follow each agent's documented layout and are tested with sample files on all three systems. If something isn't found on your machine, `tokenkitty status` shows what was scanned, and a [GitHub issue](https://github.com/tokenkitty/tokenkitty/issues) helps. Reports from real macOS and Linux machines are welcome.
 :::
 
 The log formats are undocumented by the agents and can change in any release. When one does, the affected source reports an error in `tokenkitty status` and the others keep working.

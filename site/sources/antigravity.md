@@ -3,7 +3,6 @@
 <div class="badges">
 
 <Badge type="tip" text="Antigravity IDE, December 2026" />
-<Badge type="info" text="Windows 11" />
 <Badge type="info" text="Checked against a second implementation" />
 <Badge type="warning" text="Needs the app to be running" />
 

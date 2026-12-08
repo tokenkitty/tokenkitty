@@ -3,9 +3,7 @@
 <div class="badges">
 
 <Badge type="tip" text="Claude Code 2.1.247" />
-<Badge type="info" text="Windows 11" />
 <Badge type="info" text="Matches ccusage exactly" />
-<Badge type="warning" text="macOS and Linux not yet confirmed on real machines" />
 
 </div>
 
