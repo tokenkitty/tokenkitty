@@ -8,6 +8,12 @@
 
 Your team runs Claude Code, Codex, Cursor and Copilot: four bills, four dashboards. Tokenkitty shows who, which repo and which model is spending, and the cost per merged PR, in one place you host yourself.
 
+<p align="center">
+  <img src="assets/demo/tokenkitty-demo.gif" width="720" alt="A 10-second tour of the Tokenkitty dashboard: the People page lists a demo team, then one developer's page rolls four tools (Claude Code, Cursor, Codex and Antigravity) into one total, each with its cost and where the cost came from.">
+</p>
+
+<sub>The demo is a made-up company of 12 invented developers. You can fill your own server with the same data to look around: see "Run the server" below.</sub>
+
 > **Status: alpha.** Collectors for Claude Code, Codex, Antigravity and OpenCode, the vendor importers (Anthropic, OpenAI, Cursor, GitHub Copilot), budgets and alerts, and cost per merged PR work. The vendor importers follow the vendors' documentation but have not yet been checked against live admin accounts. Expect breaking changes before 1.0.
 
 ## Try it on your machine
