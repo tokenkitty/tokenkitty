@@ -43,6 +43,8 @@ docker compose -f deploy/docker-compose.yml --env-file deploy/.env up -d --build
 
 Open http://localhost:8080 and sign in with the admin email and password. Releases also publish the server image as `ghcr.io/tokenkitty/tokenkitty-server`.
 
+To see a populated dashboard before connecting anyone, fill a new server with invented data (12 developers, 3 teams, 60 days, a made-up company): `docker compose -f deploy/docker-compose.yml --env-file deploy/.env exec server /tokenkitty-server admin seed-demo --yes`. It refuses a server that already has people, teams or devices.
+
 ## Connect developer machines
 
 Create an enrollment code on the server:

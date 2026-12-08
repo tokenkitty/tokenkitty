@@ -14,6 +14,7 @@ import (
 	"github.com/tokenkitty/tokenkitty/pricing"
 	"github.com/tokenkitty/tokenkitty/server/internal/auth"
 	"github.com/tokenkitty/tokenkitty/server/internal/config"
+	"github.com/tokenkitty/tokenkitty/server/internal/demo"
 	"github.com/tokenkitty/tokenkitty/server/internal/store"
 )
 
@@ -30,6 +31,9 @@ Usage:
   tokenkitty-server admin reset-password --email <email>
       Set a new password, print it, and sign the account out everywhere.
   tokenkitty-server admin list-users
+  tokenkitty-server admin seed-demo --yes [--days 60] [--seed 1]
+      Fill an EMPTY database with invented usage for a made-up company, to try the dashboard.
+      It refuses a database that already has people, teams or devices.
 `
 
 func admin(ctx context.Context, args []string, getenv func(string) string, stdout, stderr io.Writer) int {
@@ -44,6 +48,7 @@ func admin(ctx context.Context, args []string, getenv func(string) string, stdou
 		"create-user":        createUser,
 		"reset-password":     resetPassword,
 		"list-users":         listUsers,
+		"seed-demo":          seedDemo,
 	}
 	cmd, ok := cmds[args[0]]
 	if !ok {
@@ -262,4 +267,35 @@ func parseLifetime(s string) (time.Duration, error) {
 		}
 	}
 	return 0, fmt.Errorf("invalid --expires %q: use Nd or Nh, e.g. 7d", s)
+}
+
+func seedDemo(ctx context.Context, s *store.Store, args []string, out io.Writer) error {
+	fs := flag.NewFlagSet("seed-demo", flag.ContinueOnError)
+	fs.SetOutput(out)
+	days := fs.Int("days", 60, "how many days of usage to generate")
+	seed := fs.Uint64("seed", 1, "random seed; the same seed on the same day gives the same data")
+	yes := fs.Bool("yes", false, "confirm that this database may be filled with invented data")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	if !*yes {
+		return errors.New("this fills the database with INVENTED data for a made-up company (12 developers, 3 teams, vendor usage, budgets); " +
+			"it refuses a database that already has people, teams or devices. Pass --yes to go ahead")
+	}
+	if *days < 7 || *days > 365 {
+		return errors.New("--days must be from 7 to 365")
+	}
+	sum, err := demo.Seed(ctx, s, demo.Options{Days: *days, Seed: *seed, Out: out})
+	if errors.Is(err, demo.ErrNotEmpty) {
+		return fmt.Errorf("%w; use a fresh database to try the demo", err)
+	}
+	if err != nil {
+		return err
+	}
+	fmt.Fprintf(out, "\nDemo data is ready: %d teams, %d people, %d devices, %d local events, %d vendor rows, %d merged pull requests, %d budgets.\n",
+		sum.Teams, sum.People, sum.Devices, sum.LocalEvents, sum.ImportedEvents, sum.PullRequests, sum.Budgets)
+	fmt.Fprintf(out, "One session cost about $%s and breaks the runaway rule ($%s); its alert appears after the server's next alert check.\n",
+		sum.RunawaySessionUSD, demo.RunawayRuleUSD)
+	fmt.Fprintln(out, "All of it is invented. Sign in to the dashboard to look around.")
+	return nil
 }
