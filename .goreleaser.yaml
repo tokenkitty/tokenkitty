@@ -79,8 +79,9 @@ release:
 
     Then enroll it: `tokenkitty enroll --server <URL> --code <CODE> --email <EMAIL>`. Run the server with Docker: see `deploy/` in the repository.
 
-# Homebrew and Scoop are published to their own repos (tokenkitty/homebrew-tap,
-# tokenkitty/scoop-bucket) with the TAP_TOKEN secret. Without it they are skipped.
+# Homebrew and Scoop are published to their own repos: tokenkitty/homebrew-tap
+# with the TAP_TOKEN secret, tokenkitty/scoop-bucket with SCOOP_TOKEN. Each is
+# skipped while its secret is unset, so one can exist without the other.
 homebrew_casks:
   - name: tokenkitty
     ids: [tokenkitty]
@@ -104,8 +105,8 @@ scoops:
     repository:
       owner: tokenkitty
       name: scoop-bucket
-      token: "{{ .Env.TAP_TOKEN }}"
-    skip_upload: '{{ if index .Env "TAP_TOKEN" }}false{{ else }}true{{ end }}'
+      token: "{{ .Env.SCOOP_TOKEN }}"
+    skip_upload: '{{ if index .Env "SCOOP_TOKEN" }}false{{ else }}true{{ end }}'
     homepage: https://github.com/tokenkitty/tokenkitty
     description: Collector for Tokenkitty, the self-hosted dashboard of what AI coding agents cost
     license: Apache-2.0

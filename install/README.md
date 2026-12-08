@@ -62,18 +62,15 @@ curl -fsSL https://raw.githubusercontent.com/tokenkitty/tokenkitty/main/install/
   | TOKENKITTY_SERVER=https://tokenkitty.example.com TOKENKITTY_CODE=ENR-… TOKENKITTY_EMAIL=you@example.com sh
 ```
 
-### Homebrew and Scoop
+### Homebrew
 
-Once the project's tap and bucket are published:
+On macOS (on Linux, use `install.sh`):
 
 ```sh
 brew install --cask tokenkitty/tap/tokenkitty
 ```
 
-```powershell
-scoop bucket add tokenkitty https://github.com/tokenkitty/scoop-bucket
-scoop install tokenkitty
-```
+A Scoop bucket for Windows is planned; until then use `install.ps1`.
 
 The macOS build is not notarized yet. If macOS refuses to open a Homebrew
 install, allow it once with `xattr -dr com.apple.quarantine "$(which tokenkitty)"`.
