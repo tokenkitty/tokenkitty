@@ -27,19 +27,161 @@
   --vp-home-hero-name-background: linear-gradient(120deg, #6aaaf2 30%, #3987e5);
 }
 
-/* Readable line length for long pages; wide tables scroll inside their box. */
+html {
+  scroll-padding-top: 80px;
+}
+
+/* ---- Home ---------------------------------------------------------- */
+
+/* The tagline is the headline; the name above it stays small and quiet. */
+.VPHero .name {
+  font-size: 22px;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+}
+.VPHero .text {
+  letter-spacing: -0.03em;
+  text-wrap: balance;
+}
+.VPHero .tagline {
+  max-width: 560px;
+  text-wrap: pretty;
+}
+.VPHero .VPImage {
+  max-width: 280px;
+  max-height: 280px;
+}
+
+/* Feature cards: calmer than the default, with the icon above the title. */
+.VPFeature {
+  border-radius: 14px !important;
+  border: 1px solid var(--vp-c-divider) !important;
+  background: var(--vp-c-bg-soft) !important;
+  transition:
+    border-color 0.2s,
+    transform 0.2s;
+}
+.VPFeature:hover {
+  border-color: color-mix(in srgb, var(--vp-c-brand-2) 55%, var(--vp-c-divider)) !important;
+}
+.VPFeature .icon {
+  background: var(--vp-c-brand-soft) !important;
+}
+.VPFeature .title {
+  font-size: 16px;
+  letter-spacing: -0.01em;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .VPFeature:hover {
+    transform: translateY(-2px);
+  }
+}
+
+/* Markdown below the features on the home page (install section). */
+.VPHome .vp-doc {
+  padding-top: 24px;
+  padding-bottom: 80px;
+}
+.VPHome .vp-doc h2 {
+  margin-top: 48px;
+  border: 0;
+  font-size: 28px;
+  letter-spacing: -0.02em;
+}
+
+@media (max-width: 639px) {
+  .VPHero .VPImage {
+    max-width: 150px;
+    max-height: 150px;
+  }
+  .VPHero .name {
+    margin-top: 4px;
+  }
+  .VPHero .text {
+    font-size: 30px;
+    line-height: 1.15;
+  }
+  .VPHero .tagline {
+    font-size: 16px;
+    line-height: 1.55;
+  }
+  .VPHome .vp-doc {
+    padding-top: 8px;
+    padding-bottom: 56px;
+  }
+}
+
+/* ---- Docs pages ---------------------------------------------------- */
+
+.vp-doc h1 {
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+.vp-doc h2 {
+  letter-spacing: -0.01em;
+}
+
+/* Wide tables scroll inside their own box. */
 .vp-doc table {
   display: block;
   overflow-x: auto;
   max-width: 100%;
 }
 
-.vp-doc h1 {
-  letter-spacing: -0.02em;
+/* On phones, tables with three or more columns become stacked cards: the first
+   column is the card's title and every other cell shows its column name above it. */
+@media (max-width: 639px) {
+  .vp-doc table:has(td[data-label]),
+  .vp-doc table:has(td[data-label]) tbody,
+  .vp-doc table:has(td[data-label]) tr,
+  .vp-doc table:has(td[data-label]) td {
+    display: block;
+    width: 100%;
+    overflow: visible;
+  }
+  .vp-doc table:has(td[data-label]) thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+  .vp-doc table:has(td[data-label]) tr {
+    margin: 0 0 12px;
+    padding: 6px 0;
+    border: 1px solid var(--vp-c-divider);
+    border-radius: 12px;
+    background: var(--vp-c-bg-soft);
+  }
+  .vp-doc table:has(td[data-label]) td {
+    padding: 6px 14px;
+    border: 0;
+    line-height: 1.55;
+  }
+  .vp-doc table:has(td[data-label]) td:first-child {
+    padding-top: 8px;
+    font-weight: 650;
+    color: var(--vp-c-text-1);
+  }
+  .vp-doc table:has(td[data-label]) td:not(:first-child)::before {
+    content: attr(data-label);
+    display: block;
+    margin-bottom: 1px;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--vp-c-text-3);
+  }
 }
 
-/* The mascot on the home page needs no frame. */
-.VPHero .VPImage {
-  max-width: 280px;
-  max-height: 280px;
+/* Verification badges under a page title. */
+.vp-doc .badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 12px 0 22px;
+}
+.vp-doc .badges .VPBadge {
+  margin-left: 0;
 }

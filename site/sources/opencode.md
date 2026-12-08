@@ -1,5 +1,12 @@
 # OpenCode
 
+<div class="badges">
+
+<Badge type="tip" text="OpenCode 1.1.65 to 1.17.9" />
+<Badge type="info" text="Matches ccusage except reasoning tokens" />
+
+</div>
+
 Reads [OpenCode](https://opencode.ai) usage from its local database.
 
 **Tested with** OpenCode 1.1.65 to 1.17.9 (sessions written by each) on Windows 11: 13 sessions with usage and 1,117 billed calls across nine models. Input, cache-read and cache-write totals match [ccusage](https://github.com/ryoppippi/ccusage) 20.1.2 exactly. Output is higher by exactly the reasoning tokens that OpenCode stores apart from output and that ccusage leaves out. ccusage was only a reference: this parser shares no code with it.

@@ -1,21 +1,66 @@
 import { defineConfig } from "vitepress";
 
 const repo = "https://github.com/tokenkitty/tokenkitty";
+const title = "Tokenkitty";
+const description = "Open-source, self-hosted dashboard for what your team spends on AI coding agents.";
+
+// The public address, once the site is hosted: SITE_URL=https://docs.example.com task site:build.
+// It turns on absolute social-preview links and a sitemap; without it neither is emitted.
+const siteUrl = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
 
 export default defineConfig({
-  title: "Tokenkitty",
-  description: "Open-source, self-hosted dashboard for what your team spends on AI coding agents.",
+  title,
+  description,
   lang: "en-US",
   cleanUrls: true,
   lastUpdated: false,
+  sitemap: siteUrl ? { hostname: siteUrl } : undefined,
   vite: {
     // On Windows, a shell whose working directory has a lowercase drive letter ("d:\...")
     // made VitePress fail to match pages to their bundles. Keeping paths as given avoids it.
     resolve: { preserveSymlinks: true },
   },
+  markdown: {
+    config(md) {
+      // Tables with three or more columns turn into stacked cards on phones. Each cell
+      // gets its column's name in data-label, which the CSS shows above the value
+      // (the theme renders <table> itself, so the CSS matches on the cells, not on a class).
+      md.core.ruler.push("table_labels", (state) => {
+        const t = state.tokens;
+        for (let i = 0; i < t.length; i++) {
+          if (t[i].type !== "table_open") continue;
+          let end = i;
+          const labels: string[] = [];
+          for (; end < t.length && t[end].type !== "table_close"; end++) {
+            if (t[end].type === "th_open") labels.push((t[end + 1]?.content ?? "").replace(/`/g, ""));
+          }
+          if (labels.length >= 3) {
+            let col = 0;
+            for (let k = i; k < end; k++) {
+              if (t[k].type === "tr_open") col = 0;
+              else if (t[k].type === "td_open") t[k].attrSet("data-label", labels[col++] ?? "");
+            }
+          }
+          i = end;
+        }
+      });
+    },
+  },
   head: [
     ["link", { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" }],
     ["meta", { name: "theme-color", content: "#2a78d6" }],
+    ["meta", { property: "og:type", content: "website" }],
+    ["meta", { property: "og:site_name", content: title }],
+    ["meta", { property: "og:title", content: `${title}: what your AI coding agents cost, in one place` }],
+    ["meta", { property: "og:description", content: description }],
+    ["meta", { name: "twitter:card", content: siteUrl ? "summary_large_image" : "summary" }],
+    ...(siteUrl
+      ? ([
+          ["meta", { property: "og:url", content: siteUrl }],
+          ["meta", { property: "og:image", content: `${siteUrl}/og.png` }],
+          ["meta", { name: "twitter:image", content: `${siteUrl}/og.png` }],
+        ] as [string, Record<string, string>][])
+      : []),
   ],
   themeConfig: {
     logo: "/favicon.svg",
