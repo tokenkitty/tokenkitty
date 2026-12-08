@@ -127,6 +127,30 @@ tasks:
     cmds:
       - go test ./collector/sources/... -run Golden -update
 
+  site:dev:
+    desc: Serve the documentation site with live reload (http://localhost:5173)
+    deps: [site:install]
+    dir: site
+    cmds:
+      - npm run dev
+
+  site:build:
+    desc: Build the documentation site into site/.vitepress/dist (fails on a dead link)
+    deps: [site:install]
+    dir: site
+    cmds:
+      - npm run build
+
+  site:install:
+    dir: site
+    sources:
+      - package.json
+      - package-lock.json
+    generates:
+      - node_modules/.package-lock.json
+    cmds:
+      - npm ci
+
   web:install:
     dir: web
     sources:

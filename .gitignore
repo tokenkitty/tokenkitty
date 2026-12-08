@@ -10,6 +10,8 @@ coverage.*
 # web
 node_modules/
 server/webui/dist/
+site/.vitepress/dist/
+site/.vitepress/cache/
 *.tsbuildinfo
 
 # env and local config
