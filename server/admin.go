@@ -24,8 +24,9 @@ Usage:
       Create a code that lets collectors enroll. --uses 0 means unlimited until it expires.
   tokenkitty-server admin list-devices
   tokenkitty-server admin revoke-device <device-id>
-  tokenkitty-server admin create-user --email <email> [--role viewer]
+  tokenkitty-server admin create-user --email <email> [--role viewer] [--sso]
       Create a dashboard account and print its password. Roles: admin, viewer, self.
+      With --sso it has no password and signs in through the identity provider.
   tokenkitty-server admin reset-password --email <email>
       Set a new password, print it, and sign the account out everywhere.
   tokenkitty-server admin list-users
@@ -164,6 +165,7 @@ func createUser(ctx context.Context, s *store.Store, args []string, out io.Write
 	fs.SetOutput(out)
 	email := fs.String("email", "", "the account's email address (required)")
 	role := fs.String("role", store.RoleViewer, "admin (everything), viewer (all reports) or self (only their own usage)")
+	sso := fs.Bool("sso", false, "no password: the account signs in only through the identity provider (OIDC)")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
@@ -174,11 +176,19 @@ func createUser(ctx context.Context, s *store.Store, args []string, out io.Write
 	if !store.ValidRole(*role) {
 		return fmt.Errorf("invalid --role %q: use admin, viewer or self", *role)
 	}
-	pw := auth.NewPassword()
-	if _, err := s.CreateUser(ctx, addr, *role, auth.HashPassword(pw)); errors.Is(err, store.ErrExists) {
+	pw, hash := "", ""
+	if !*sso {
+		pw = auth.NewPassword()
+		hash = auth.HashPassword(pw)
+	}
+	if _, err := s.CreateUser(ctx, addr, *role, hash); errors.Is(err, store.ErrExists) {
 		return fmt.Errorf("an account for %s already exists; use reset-password to give it a new password", addr)
 	} else if err != nil {
 		return err
+	}
+	if *sso {
+		fmt.Fprintf(out, "Created %s account %s without a password.\nIt signs in through the identity provider, with the same verified email.\n", *role, addr)
+		return nil
 	}
 	fmt.Fprintf(out, "Created %s account %s.\nPassword: %s\n\nIt is shown only once; pass it on safely.\n", *role, addr, pw)
 	return nil

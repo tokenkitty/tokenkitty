@@ -19,7 +19,8 @@ type fakeUsers struct {
 	users    map[string]store.User // by email
 	sessions map[string]string     // token hash -> email
 	err      error
-	failed   []string // emails of failed sign-ins, as audited
+	failed   []string          // emails of failed sign-ins, as audited
+	oidc     map[string]string // OIDC subject -> email
 }
 
 func newFakeUsers() *fakeUsers {
@@ -74,6 +75,27 @@ func (f *fakeUsers) DeleteSession(_ context.Context, hash string) error {
 func (f *fakeUsers) LoginFailed(_ context.Context, email string) error {
 	f.failed = append(f.failed, email)
 	return nil
+}
+
+// UserByOIDC links by verified email on first use, like the store.
+func (f *fakeUsers) UserByOIDC(_ context.Context, subject, email string, verified bool) (store.User, error) {
+	if f.oidc == nil {
+		f.oidc = map[string]string{}
+	}
+	if e, ok := f.oidc[subject]; ok {
+		return f.users[e], nil
+	}
+	u, ok := f.users[email]
+	if !ok || !verified {
+		return store.User{}, store.ErrNotFound
+	}
+	for _, e := range f.oidc {
+		if e == email {
+			return store.User{}, store.ErrOIDCLinked
+		}
+	}
+	f.oidc[subject] = email
+	return u, nil
 }
 
 func userHandler(f *fakeUsers) http.Handler {

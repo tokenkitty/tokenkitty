@@ -9,6 +9,7 @@ import Alerts from "./pages/Alerts";
 import BreakdownPage from "./pages/BreakdownPage";
 import Budgets from "./pages/Budgets";
 import Integrations from "./pages/Integrations";
+import Login, { ssoMessage } from "./pages/Login";
 import Manage from "./pages/Manage";
 import MyData from "./pages/MyData";
 import Overview from "./pages/Overview";
@@ -86,6 +87,43 @@ describe("App", () => {
     expect(html).toContain('aria-label="Switch to night mode"');
     expect(html).toContain("<h1");
     expect(html).toContain("Overview");
+  });
+});
+
+describe("Login", () => {
+  it("offers only a password when the server has no identity provider", () => {
+    const client = new QueryClient();
+    client.setQueryData(["auth-methods"], { password: true, oidc: null });
+    const html = renderToString(
+      <QueryClientProvider client={client}>
+        <Login ssoError="" />
+      </QueryClientProvider>,
+    );
+    expect(html).not.toContain("Continue with");
+    expect(html).toContain("Sign in");
+  });
+
+  it("offers the identity provider first and explains a failed attempt", () => {
+    const client = new QueryClient();
+    client.setQueryData(["auth-methods"], { password: true, oidc: { name: "Okta", start: "/api/v1/auth/oidc/start" } });
+    const html = renderToString(
+      <QueryClientProvider client={client}>
+        <Login ssoError="no_account" />
+      </QueryClientProvider>,
+    );
+    expect(html).toContain('href="/api/v1/auth/oidc/start"');
+    expect(html).toContain("Continue with <!-- -->Okta");
+    expect(html.indexOf("Continue with")).toBeLessThan(html.indexOf('type="password"'));
+    expect(html).toContain('role="alert"');
+    expect(html).toContain("no Tokenkitty account for your email");
+  });
+
+  it("explains every way a sign-in through the provider ends", () => {
+    expect(ssoMessage("", "Okta")).toBe("");
+    for (const code of ["denied", "expired", "unverified", "no_account", "unavailable", "failed", "something-new"]) {
+      expect(ssoMessage(code, "Okta")).not.toBe("");
+    }
+    expect(ssoMessage("denied", "Okta")).toContain("Okta");
   });
 });
 

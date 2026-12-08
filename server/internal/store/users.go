@@ -54,8 +54,9 @@ func createUser(ctx context.Context, q interface {
 	QueryRow(context.Context, string, ...any) pgx.Row
 }, orgID, email, role, passwordHash string) (User, error) {
 	userID := id.New()
+	// no password hash: the account signs in only through the identity provider
 	_, err := q.Exec(ctx, `INSERT INTO users (id, email, password_hash, role) VALUES ($1, $2, $3, $4)`,
-		userID, email, passwordHash, role)
+		userID, email, nullable(passwordHash), role)
 	var pgErr *pgconn.PgError
 	if errors.As(err, &pgErr) && pgErr.Code == "23505" {
 		return User{}, ErrExists
@@ -111,6 +112,49 @@ func (s *Store) UserByEmail(ctx context.Context, email string) (User, error) {
 		u.PasswordHash = *hash
 	}
 	return u, err
+}
+
+// ErrOIDCLinked means the account with the email is already linked to another
+// identity provider account.
+var ErrOIDCLinked = errors.New("account is linked to another identity provider account")
+
+// UserByOIDC returns the account an identity provider account signs in to
+// (D66). subject identifies it (issuer and subject). The first sign-in links
+// the account with the same email, and only when the provider verified that
+// email; later sign-ins match the subject alone, so a changed email still
+// signs in. ErrNotFound means there is no account to sign in to.
+func (s *Store) UserByOIDC(ctx context.Context, subject, email string, emailVerified bool) (User, error) {
+	var u User
+	err := pgx.BeginFunc(ctx, s.db, func(tx pgx.Tx) error {
+		err := tx.QueryRow(ctx, `SELECT `+userColumns+` FROM users u WHERE u.oidc_subject = $2`, s.orgID, subject).
+			Scan(&u.ID, &u.Email, &u.Role, &u.PersonID)
+		if err == nil || !errors.Is(err, pgx.ErrNoRows) {
+			return err
+		}
+		if !emailVerified || email == "" {
+			return ErrNotFound
+		}
+		var linked *string
+		err = tx.QueryRow(ctx, `SELECT `+userColumns+`, u.oidc_subject FROM users u WHERE lower(u.email) = lower($2) FOR UPDATE`, s.orgID, email).
+			Scan(&u.ID, &u.Email, &u.Role, &u.PersonID, &linked)
+		if errors.Is(err, pgx.ErrNoRows) {
+			return ErrNotFound
+		}
+		if err != nil {
+			return err
+		}
+		if linked != nil {
+			return ErrOIDCLinked
+		}
+		if _, err := tx.Exec(ctx, `UPDATE users SET oidc_subject = $2 WHERE id = $1`, u.ID, subject); err != nil {
+			return err
+		}
+		return audit(ctx, tx, u.ID, "user.oidc_link", map[string]any{"user_id": u.ID})
+	})
+	if err != nil {
+		return User{}, err
+	}
+	return u, nil
 }
 
 // ListUsers returns every account, by email.

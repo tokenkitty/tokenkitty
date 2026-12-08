@@ -128,6 +128,12 @@ func serve(ctx context.Context, getenv func(string) string, logOut io.Writer) er
 	if err := bootstrapAdmin(ctx, st, cfg, logger); err != nil {
 		return err
 	}
+	var sso *api.OIDCOptions
+	if cfg.OIDCIssuer != "" {
+		sso = &api.OIDCOptions{Issuer: cfg.OIDCIssuer, ClientID: cfg.OIDCClientID, ClientSecret: cfg.OIDCClientSecret,
+			Name: cfg.OIDCName, RedirectURL: cfg.OIDCRedirectURL()}
+		logger.Info("sign-in with an identity provider is on", "issuer", cfg.OIDCIssuer, "redirect_url", cfg.OIDCRedirectURL())
+	}
 	srv := &http.Server{
 		Addr: cfg.ListenAddr,
 		Handler: api.NewHandler(api.Options{
@@ -148,6 +154,7 @@ func serve(ctx context.Context, getenv func(string) string, logOut io.Writer) er
 			InsecureDev:  cfg.InsecureDev,
 			RawRetention: st.RawRetention,
 			Audit:        st,
+			OIDC:         sso,
 		}),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       60 * time.Second,
