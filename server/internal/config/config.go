@@ -51,6 +51,12 @@ type Config struct {
 	// InsecureDev serves plain HTTP to other machines (TOKENKITTY_INSECURE_DEV=1).
 	// Only for test setups: tokens and passwords would cross the network unencrypted.
 	InsecureDev bool
+	// OIDC sign-in (D66): the provider's issuer URL (TOKENKITTY_OIDC_ISSUER),
+	// the client registered there (TOKENKITTY_OIDC_CLIENT_ID,
+	// TOKENKITTY_OIDC_CLIENT_SECRET, empty for a public client) and the name on
+	// the sign-in button (TOKENKITTY_OIDC_NAME, default "single sign-on").
+	// It needs TOKENKITTY_BASE_URL for the redirect address.
+	OIDCIssuer, OIDCClientID, OIDCClientSecret, OIDCName string
 }
 
 // Load reads the configuration through getenv (os.Getenv in production).
@@ -76,6 +82,11 @@ func Load(getenv func(string) string) (Config, error) {
 		SMTPPassword:  getenv("TOKENKITTY_SMTP_PASSWORD"),
 		SMTPFrom:      get("TOKENKITTY_SMTP_FROM", ""),
 		BaseURL:       strings.TrimRight(get("TOKENKITTY_BASE_URL", ""), "/"),
+		OIDCIssuer:    get("TOKENKITTY_OIDC_ISSUER", ""),
+		OIDCClientID:  get("TOKENKITTY_OIDC_CLIENT_ID", ""),
+		// not trimmed: a secret is used as given
+		OIDCClientSecret: getenv("TOKENKITTY_OIDC_CLIENT_SECRET"),
+		OIDCName:         get("TOKENKITTY_OIDC_NAME", "single sign-on"),
 	}
 
 	var errs []error
@@ -135,5 +146,30 @@ func Load(getenv func(string) string) (Config, error) {
 			errs = append(errs, errors.New("TOKENKITTY_BASE_URL must be the dashboard's address, for example https://tokenkitty.example.com"))
 		}
 	}
+	if c.OIDCIssuer != "" || c.OIDCClientID != "" {
+		u, err := url.Parse(c.OIDCIssuer)
+		switch {
+		case c.OIDCIssuer == "" || c.OIDCClientID == "":
+			errs = append(errs, errors.New("set both TOKENKITTY_OIDC_ISSUER and TOKENKITTY_OIDC_CLIENT_ID, or neither"))
+		case err != nil || u.Host == "" || (u.Scheme != "https" && (u.Scheme != "http" || !isLoopback(u.Hostname()))):
+			errs = append(errs, errors.New("TOKENKITTY_OIDC_ISSUER must be an https URL, for example https://example.okta.com"))
+		case c.BaseURL == "":
+			errs = append(errs, errors.New("TOKENKITTY_OIDC_ISSUER needs TOKENKITTY_BASE_URL, for the address the provider sends people back to"))
+		}
+		if len(c.OIDCName) > 40 {
+			errs = append(errs, errors.New("TOKENKITTY_OIDC_NAME is longer than 40 characters"))
+		}
+	}
 	return c, errors.Join(errs...)
+}
+
+// OIDCRedirectURL is the address to register with the identity provider.
+func (c Config) OIDCRedirectURL() string { return c.BaseURL + "/api/v1/auth/oidc/callback" }
+
+func isLoopback(host string) bool {
+	if host == "localhost" {
+		return true
+	}
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
 }

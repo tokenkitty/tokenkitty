@@ -62,6 +62,8 @@ tokenkitty enroll --server https://tokenkitty.example.com --code ENR-… --email
 
 The server listens on 127.0.0.1 only, and refuses plain HTTP from other machines. Put it behind a reverse proxy with HTTPS (it trusts `X-Forwarded-Proto: https`) and set `TOKENKITTY_BASE_URL` to its address.
 
+To sign in with Okta, Microsoft Entra ID, Google Workspace or any OpenID Connect provider, register `<TOKENKITTY_BASE_URL>/api/v1/auth/oidc/callback` as a redirect URI and set `TOKENKITTY_OIDC_ISSUER`, `TOKENKITTY_OIDC_CLIENT_ID` and `TOKENKITTY_OIDC_CLIENT_SECRET`. People still need an account (`create-user --sso` makes one without a password); the first sign-in links it by the email the provider has verified.
+
 ## How it works
 
 - A small **collector** runs on each developer machine (Windows, macOS, Linux). It reads the usage numbers coding agents already write locally: token counts, models and timestamps. It never reads prompts, responses or code.

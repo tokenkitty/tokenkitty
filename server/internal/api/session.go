@@ -22,6 +22,8 @@ type UserStore interface {
 	DeleteSession(ctx context.Context, tokenHash string) error
 	// LoginFailed records a failed sign-in in the audit log.
 	LoginFailed(ctx context.Context, email string) error
+	// UserByOIDC returns the account an identity provider account signs in to (D66).
+	UserByOIDC(ctx context.Context, subject, email string, emailVerified bool) (store.User, error)
 }
 
 const (

@@ -67,6 +67,13 @@ func TestLoginFlow(t *testing.T) {
 	if out, code := adminRun(t, getenv, "create-user", "--email", "Viewer@example.com"); code == 0 || !strings.Contains(out, "already exists") {
 		t.Errorf("duplicate create-user: %d %s", code, out)
 	}
+	// an account for the identity provider has no password to sign in with
+	if out, code := adminRun(t, getenv, "create-user", "--email", "sso@example.com", "--sso"); code != 0 || strings.Contains(out, "Password:") {
+		t.Fatalf("create-user --sso: %d\n%s", code, out)
+	}
+	if _, status := signIn(t, base, "sso@example.com", ""); status == http.StatusOK {
+		t.Error("an --sso account signed in without a password")
+	}
 	if out, code := adminRun(t, getenv, "list-users"); code != 0 || !strings.Contains(out, "admin@example.com") || !strings.Contains(out, "viewer@example.com") {
 		t.Errorf("list-users: %d\n%s", code, out)
 	}
