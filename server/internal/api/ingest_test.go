@@ -67,7 +67,7 @@ func sendEvents(h http.Handler, token string, body []byte, gz bool) *httptest.Re
 		_ = w.Close()
 		body = buf.Bytes()
 	}
-	req := httptest.NewRequest(http.MethodPost, "/api/v1/ingest/events", bytes.NewReader(body))
+	req := localRequest(http.MethodPost, "/api/v1/ingest/events", bytes.NewReader(body))
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}
@@ -176,7 +176,7 @@ func TestIngestRefusesRequest(t *testing.T) {
 	}
 
 	t.Run("gzip header with invalid gzip", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodPost, "/api/v1/ingest/events", strings.NewReader("nope"))
+		req := localRequest(http.MethodPost, "/api/v1/ingest/events", strings.NewReader("nope"))
 		req.Header.Set("Authorization", "Bearer "+ingestToken)
 		req.Header.Set("Content-Encoding", "gzip")
 		rec := httptest.NewRecorder()

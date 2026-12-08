@@ -263,7 +263,7 @@ func TestRunawayAlerts(t *testing.T) {
 	ch, _ := st.CreateChannel(ctx, "", "slack", "Leads", []byte("sealed"), "")
 	snd := &sender{got: map[string][]notify.Message{}, fail: map[string]bool{}}
 	now := time.Date(2026, 12, 5, 12, 0, 0, 0, time.UTC)
-	job := &Job{Store: st, Sender: snd, Logger: slog.New(slog.DiscardHandler), Now: func() time.Time { return now }}
+	job := &Job{Store: st, Sender: snd, Logger: slog.New(slog.DiscardHandler), Now: func() time.Time { return now }, BaseURL: "https://tk.example"}
 
 	actor := id.New()
 	_, _ = db.Exec(ctx, `INSERT INTO actors (id, org_id, kind, value) VALUES ($1, $2, 'device', 'dev')`, actor, org)
@@ -280,7 +280,7 @@ func TestRunawayAlerts(t *testing.T) {
 	_ = job.Run(ctx)
 	_ = job.Run(ctx)
 	if got := snd.got[ch.ID]; len(got) != 1 ||
-		got[0].Title != "Runaway session: an unassigned Claude Code session cost $62.10 (limit $50.00 per session)" ||
+		got[0].Link != "https://tk.example/sessions" || got[0].Title != "Runaway session: an unassigned Claude Code session cost $62.10 (limit $50.00 per session)" ||
 		got[0].Text != "Session in github.com/acme/api, active 2026-12-05 10:00 to 11:00 UTC: 3.2M tokens, $62.10. Session cost is before reconciliation with vendor billing." {
 		t.Fatalf("runaway %+v", got)
 	}

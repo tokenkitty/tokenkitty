@@ -3,6 +3,7 @@ package api
 import (
 	"context"
 	"errors"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -24,7 +25,7 @@ func newTestHandler(ready error, web fstest.MapFS) http.Handler {
 
 func do(h http.Handler, method, target string) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(method, target, nil))
+	h.ServeHTTP(rec, localRequest(method, target, nil))
 	return rec
 }
 
@@ -106,4 +107,12 @@ func TestWebNotBuilt(t *testing.T) {
 	if rec.Code != 200 || !strings.Contains(rec.Body.String(), "not built") {
 		t.Errorf("got %d %s", rec.Code, rec.Body)
 	}
+}
+
+// localRequest is a test request for localhost: the server refuses plain HTTP
+// for other hosts (httpsOnly), and these tests are about everything else.
+func localRequest(method, target string, body io.Reader) *http.Request {
+	r := httptest.NewRequest(method, target, body)
+	r.Host = "localhost"
+	return r
 }

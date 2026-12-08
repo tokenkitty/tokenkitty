@@ -54,7 +54,7 @@ func deviceHandlerFor(f *fakeDevices) http.Handler {
 
 func post(h http.Handler, body string) *httptest.ResponseRecorder {
 	rec := httptest.NewRecorder()
-	h.ServeHTTP(rec, httptest.NewRequest(http.MethodPost, "/api/v1/enroll", strings.NewReader(body)))
+	h.ServeHTTP(rec, localRequest(http.MethodPost, "/api/v1/enroll", strings.NewReader(body)))
 	return rec
 }
 
@@ -147,7 +147,7 @@ func TestDeviceAuth(t *testing.T) {
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			req := httptest.NewRequest(http.MethodGet, "/api/v1/device", nil)
+			req := localRequest(http.MethodGet, "/api/v1/device", nil)
 			if tt.header != "" {
 				req.Header.Set("Authorization", tt.header)
 			}

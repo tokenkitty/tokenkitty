@@ -77,7 +77,7 @@ func identityHandler(f *fakeIdentity) http.Handler {
 }
 
 func send(h http.Handler, token, method, path, body string) *httptest.ResponseRecorder {
-	req := httptest.NewRequest(method, path, strings.NewReader(body))
+	req := localRequest(method, path, strings.NewReader(body))
 	if token != "" {
 		req.AddCookie(&http.Cookie{Name: sessionCookie, Value: token})
 	}
