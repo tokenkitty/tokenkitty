@@ -81,6 +81,8 @@ jobs:
         working-directory: site
       - run: npm run build
         working-directory: site
+      # the image that serves the built site must keep building
+      - run: docker build -t tokenkitty-site site
 
   govulncheck:
     runs-on: ubuntu-latest

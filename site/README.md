@@ -9,6 +9,18 @@ task site:build    # builds into .vitepress/dist, and fails on a dead link betwe
 
 Without `task`: `cd site && npm ci && npm run dev`.
 
+## Container image
+
+`site/Dockerfile` builds the site and serves it with nginx as a non-root user on port 8080. The context is this folder.
+
+```sh
+docker build -t tokenkitty-site site
+docker build --build-arg SITE_URL=https://docs.example.com -t tokenkitty-site site   # with the public address
+docker run --rm -p 8080:8080 tokenkitty-site
+```
+
+`SITE_URL` turns on absolute social-preview links and a sitemap; without it neither is produced. The image answers `/healthz`, serves clean URLs (`/faq`), returns the custom 404 page with status 404, caches the hashed files under `/assets/` for a year and checks pages on every visit.
+
 ## Writing rules
 
 - **Every statement must be true of the code.** Check a claim against the source or a test before you write it, and say what was and wasn't verified. The per-source "tested with" lines come from `collector/sources/<tool>/README.md`: change them together.

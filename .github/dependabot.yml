@@ -44,3 +44,23 @@ updates:
     commit-message:
       prefix: chore
       include: scope
+
+  # the documentation site: VitePress and its image
+  - package-ecosystem: npm
+    directory: /site
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
+    groups:
+      site:
+        patterns: ["*"]
+
+  - package-ecosystem: docker
+    directory: /site
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: chore
+      include: scope
