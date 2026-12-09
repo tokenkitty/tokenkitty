@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/cookiejar"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -73,6 +74,33 @@ func TestLoginFlow(t *testing.T) {
 	}
 	if _, status := signIn(t, base, "sso@example.com", ""); status == http.StatusOK {
 		t.Error("an --sso account signed in without a password")
+	}
+	// a password read from standard input, as the public demo's viewer account uses: it works
+	// for sign-in, and the command never prints it
+	const demoPassword = "a demo password 2026"
+	adminStdin = strings.NewReader(demoPassword + "\n")
+	t.Cleanup(func() { adminStdin = os.Stdin })
+	out, code = adminRun(t, getenv, "create-user", "--email", "demo@example.com", "--role", "viewer", "--password-stdin")
+	if code != 0 || strings.Contains(out, demoPassword) || strings.Contains(out, "Password:") {
+		t.Fatalf("create-user --password-stdin: %d\n%s", code, out)
+	}
+	if _, status := signIn(t, base, "demo@example.com", demoPassword); status != http.StatusOK {
+		t.Errorf("sign-in with the password from stdin: %d", status)
+	}
+	for _, tt := range []struct {
+		name, stdin, want string
+		extra             []string
+	}{
+		{"too short", "short\n", "at least", nil},
+		{"nothing given", "", "needs a password", nil},
+		{"only a line ending", "\n", "needs a password", nil},
+		{"together with --sso", demoPassword + "\n", "without --password-stdin", []string{"--sso"}},
+	} {
+		adminStdin = strings.NewReader(tt.stdin)
+		args := append([]string{"create-user", "--email", "other@example.com", "--password-stdin"}, tt.extra...)
+		if out, code := adminRun(t, getenv, args...); code == 0 || !strings.Contains(out, tt.want) {
+			t.Errorf("%s: code %d, output %q, want an error containing %q", tt.name, code, out, tt.want)
+		}
 	}
 	if out, code := adminRun(t, getenv, "list-users"); code != 0 || !strings.Contains(out, "admin@example.com") || !strings.Contains(out, "viewer@example.com") {
 		t.Errorf("list-users: %d\n%s", code, out)

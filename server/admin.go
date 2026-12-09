@@ -1,11 +1,13 @@
 package server
 
 import (
+	"bufio"
 	"context"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
+	"os"
 	"strconv"
 	"strings"
 	"text/tabwriter"
@@ -25,9 +27,10 @@ Usage:
       Create a code that lets collectors enroll. --uses 0 means unlimited until it expires.
   tokenkitty-server admin list-devices
   tokenkitty-server admin revoke-device <device-id>
-  tokenkitty-server admin create-user --email <email> [--role viewer] [--sso]
+  tokenkitty-server admin create-user --email <email> [--role viewer] [--sso | --password-stdin]
       Create a dashboard account and print its password. Roles: admin, viewer, self.
       With --sso it has no password and signs in through the identity provider.
+      With --password-stdin it uses the password read from standard input and prints nothing secret.
   tokenkitty-server admin reset-password --email <email>
       Set a new password, print it, and sign the account out everywhere.
   tokenkitty-server admin list-users
@@ -165,14 +168,38 @@ func revokeDevice(ctx context.Context, s *store.Store, args []string, out io.Wri
 	return nil
 }
 
+// adminStdin is where --password-stdin reads from; tests replace it.
+var adminStdin io.Reader = os.Stdin
+
+// readPassword reads one line from r, without its line ending, and checks it
+// against the password policy.
+func readPassword(r io.Reader) (string, error) {
+	line, err := bufio.NewReader(io.LimitReader(r, 1024)).ReadString('\n')
+	if err != nil && !errors.Is(err, io.EOF) {
+		return "", fmt.Errorf("read the password: %w", err)
+	}
+	pw := strings.TrimRight(line, "\r\n")
+	if pw == "" {
+		return "", errors.New("--password-stdin needs a password on standard input")
+	}
+	if err := auth.CheckPasswordPolicy(pw); err != nil {
+		return "", err
+	}
+	return pw, nil
+}
+
 func createUser(ctx context.Context, s *store.Store, args []string, out io.Writer) error {
 	fs := flag.NewFlagSet("create-user", flag.ContinueOnError)
 	fs.SetOutput(out)
 	email := fs.String("email", "", "the account's email address (required)")
 	role := fs.String("role", store.RoleViewer, "admin (everything), viewer (all reports) or self (only their own usage)")
 	sso := fs.Bool("sso", false, "no password: the account signs in only through the identity provider (OIDC)")
+	fromStdin := fs.Bool("password-stdin", false, "read the password from standard input instead of generating one")
 	if err := fs.Parse(args); err != nil {
 		return err
+	}
+	if *sso && *fromStdin {
+		return errors.New("--sso creates an account without a password: use it without --password-stdin")
 	}
 	addr, err := adminEmail(*email)
 	if err != nil {
@@ -182,7 +209,13 @@ func createUser(ctx context.Context, s *store.Store, args []string, out io.Write
 		return fmt.Errorf("invalid --role %q: use admin, viewer or self", *role)
 	}
 	pw, hash := "", ""
-	if !*sso {
+	switch {
+	case *fromStdin:
+		if pw, err = readPassword(adminStdin); err != nil {
+			return err
+		}
+		hash = auth.HashPassword(pw)
+	case !*sso:
 		pw = auth.NewPassword()
 		hash = auth.HashPassword(pw)
 	}
@@ -193,6 +226,10 @@ func createUser(ctx context.Context, s *store.Store, args []string, out io.Write
 	}
 	if *sso {
 		fmt.Fprintf(out, "Created %s account %s without a password.\nIt signs in through the identity provider, with the same verified email.\n", *role, addr)
+		return nil
+	}
+	if *fromStdin {
+		fmt.Fprintf(out, "Created %s account %s with the password you gave.\n", *role, addr) // never echoed
 		return nil
 	}
 	fmt.Fprintf(out, "Created %s account %s.\nPassword: %s\n\nIt is shown only once; pass it on safely.\n", *role, addr, pw)
