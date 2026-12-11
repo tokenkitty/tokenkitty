@@ -18,6 +18,7 @@ import {
   useCreateTeam,
   useDeletePerson,
   useDeleteTeam,
+  useErasePerson,
   useMapActor,
   useOrg,
   usePeople,
@@ -203,12 +204,81 @@ function PeopleTab() {
   );
 }
 
+/** Erasing a person's data: deliberate, so their exact name has to be typed (D73). */
+function EraseDialog({ person, onClose }: { person: Person; onClose: () => void }) {
+  const erase = useErasePerson();
+  const toast = useToast();
+  const [typed, setTyped] = useState("");
+  const [removeTotals, setRemoveTotals] = useState(false);
+  const matches = typed.trim() === person.display_name;
+
+  function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!matches) return;
+    erase.mutate(
+      { id: person.id, confirmName: typed, removeTotals },
+      {
+        onSuccess: (r) => {
+          toast(`${person.display_name}'s data erased: ${r.events.toLocaleString("en-US")} events, ${r.sessions.toLocaleString("en-US")} sessions`);
+          onClose();
+        },
+      },
+    );
+  }
+
+  return (
+    <Dialog
+      open
+      onClose={onClose}
+      title={`Erase ${person.display_name}'s data?`}
+      size="sm"
+      footer={
+        <>
+          <Button onClick={onClose}>Cancel</Button>
+          <Button variant="danger" type="submit" form="erase-form" disabled={!matches || erase.isPending}>
+            {erase.isPending ? "Erasing…" : "Erase data"}
+          </Button>
+        </>
+      }
+    >
+      <form id="erase-form" onSubmit={submit} className="space-y-4 text-sm">
+        <Notice tone="error">This cannot be undone.</Notice>
+        <p className="text-(--ink-2)">
+          It deletes their usage events, sessions and alerts about them, every device, email, key and GitHub login linked to them, any budget set for them, and the person.
+          Their devices stop being accepted.
+        </p>
+        <label className="flex cursor-pointer items-start gap-2.5">
+          <input type="checkbox" className="mt-0.5 accent-(--accent)" checked={removeTotals} onChange={(e) => setRemoveTotals(e.target.checked)} />
+          <span>
+            <span className="font-medium">Also remove their cost from the totals</span>
+            <span className="block text-(--muted)">
+              Off: their daily cost stays under &ldquo;Unassigned&rdquo;, so past totals still add up. On: totals drop by what they cost.
+            </span>
+          </span>
+        </label>
+        <Field label={`Type “${person.display_name}” to confirm`}>
+          <input
+            className={`${inputClass} w-full`}
+            value={typed}
+            onChange={(e) => setTyped(e.target.value)}
+            autoComplete="off"
+            spellCheck={false}
+            data-autofocus
+          />
+        </Field>
+        <FormError error={erase.error} />
+      </form>
+    </Dialog>
+  );
+}
+
 function PersonRow({ person, teams }: { person: Person; teams: Team[] }) {
   const update = useUpdatePerson();
   const remove = useDeletePerson();
   const { confirm } = useAsk();
   const toast = useToast();
   const [editing, setEditing] = useState(false);
+  const [erasing, setErasing] = useState(false);
   const fail = (e: unknown) => toast(message(e), "error");
 
   return (
@@ -217,6 +287,7 @@ function PersonRow({ person, teams }: { person: Person; teams: Team[] }) {
         <p className="font-medium">{person.display_name}</p>
         <p className="text-xs text-(--muted)">{person.primary_email ?? "No email"}</p>
         {editing && <PersonDialog person={person} teams={teams} open onClose={() => setEditing(false)} />}
+        {erasing && <EraseDialog person={person} onClose={() => setErasing(false)} />}
       </td>
       <td className={table.td}>
         <TeamSelect
@@ -252,6 +323,7 @@ function PersonRow({ person, teams }: { person: Person; teams: Team[] }) {
                 if (ok) remove.mutate(person.id, { onSuccess: () => toast(`${person.display_name} deleted`), onError: fail });
               },
             },
+            { label: "Erase data…", danger: true, onSelect: () => setErasing(true) },
           ]}
         />
       </td>

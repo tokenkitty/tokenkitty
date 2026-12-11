@@ -26,6 +26,7 @@ type fakeIdentity struct {
 	by, id   string
 	mapped   *string
 	unassign bool
+	erase    store.EraseOptions
 	err      error
 }
 
@@ -43,6 +44,10 @@ func (f *fakeIdentity) UpdatePerson(_ context.Context, by, id string, in store.P
 func (f *fakeIdentity) DeletePerson(_ context.Context, by, id string) error {
 	f.by, f.id = by, id
 	return f.err
+}
+func (f *fakeIdentity) ErasePerson(_ context.Context, by, id string, opts store.EraseOptions) (store.EraseResult, error) {
+	f.by, f.id, f.erase = by, id, opts
+	return store.EraseResult{Events: 12, Sessions: 3, Actors: 2, RemovedTotals: opts.RemoveTotals}, f.err
 }
 func (f *fakeIdentity) ListTeams(context.Context) ([]store.Team, error) {
 	return []store.Team{{ID: teamX, Name: "Platform", People: 1}}, f.err
@@ -149,6 +154,50 @@ func TestPeopleEndpoints(t *testing.T) {
 	}
 }
 
+func TestErasePerson(t *testing.T) {
+	cases := []struct {
+		name, path, body string
+		status           int
+		wantOpts         *store.EraseOptions // nil: the store must not be called
+	}{
+		{"erase", "/api/v1/people/" + personX + "/erase", `{"confirm_name":"Ana"}`, 200, &store.EraseOptions{ConfirmName: "Ana"}},
+		{"erase and remove totals", "/api/v1/people/" + personX + "/erase", `{"confirm_name":"Ana","remove_totals":true}`, 200, &store.EraseOptions{ConfirmName: "Ana", RemoveTotals: true}},
+		{"no body", "/api/v1/people/" + personX + "/erase", ``, 400, nil},
+		{"unknown field", "/api/v1/people/" + personX + "/erase", `{"confirm_name":"Ana","everything":true}`, 400, nil},
+		{"bad path id", "/api/v1/people/not-a-uuid/erase", `{"confirm_name":"Ana"}`, 404, nil},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &fakeIdentity{}
+			rec := send(identityHandler(f), adminToken, "POST", tc.path, tc.body)
+			if rec.Code != tc.status {
+				t.Fatalf("status %d, want %d: %s", rec.Code, tc.status, rec.Body)
+			}
+			if tc.wantOpts == nil {
+				if f.id != "" {
+					t.Errorf("the store was called for %s", f.id)
+				}
+				return
+			}
+			if f.erase != *tc.wantOpts || f.id != personX || f.by != "u1" {
+				t.Errorf("store got %+v for %s by %s", f.erase, f.id, f.by)
+			}
+			if !strings.Contains(rec.Body.String(), `"events":12`) || !strings.Contains(rec.Body.String(), `"erased"`) {
+				t.Errorf("body %s", rec.Body)
+			}
+		})
+	}
+
+	// only admins: a signed-out visitor, a viewer and a self-service user are refused, and nothing is erased
+	for _, tok := range []string{"", "tk_ses_viewer", selfToken} {
+		f := &fakeIdentity{}
+		rec := send(identityHandler(f), tok, "POST", "/api/v1/people/"+personX+"/erase", `{"confirm_name":"Ana"}`)
+		if rec.Code != http.StatusUnauthorized && rec.Code != http.StatusForbidden || f.id != "" {
+			t.Errorf("token %q: %d, store called with %q", tok, rec.Code, f.id)
+		}
+	}
+}
+
 func TestIdentityStoreErrors(t *testing.T) {
 	cases := []struct {
 		err          error
@@ -162,6 +211,8 @@ func TestIdentityStoreErrors(t *testing.T) {
 		{store.ErrNotFound, "DELETE", "/api/v1/teams/" + teamX, ``, 404, "not_found"},
 		{store.ErrExists, "POST", "/api/v1/teams", `{"name":"Platform"}`, 409, "conflict"},
 		{store.ErrNoPerson, "PATCH", "/api/v1/actors/" + actorX, `{"person_id":"` + personX + `"}`, 400, "invalid_field"},
+		{store.ErrNotFound, "POST", "/api/v1/people/" + personX + "/erase", `{"confirm_name":"Ana"}`, 404, "not_found"},
+		{store.ErrConfirmName, "POST", "/api/v1/people/" + personX + "/erase", `{"confirm_name":"Anna"}`, 400, "invalid_field"},
 	}
 	for _, tc := range cases {
 		rec := send(identityHandler(&fakeIdentity{err: tc.err}), adminToken, tc.method, tc.path, tc.body)

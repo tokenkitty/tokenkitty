@@ -79,6 +79,26 @@ export function useDeletePerson() {
   return useAdminMutation((id: string) => api<void>(`/api/v1/people/${id}`, json("DELETE")));
 }
 
+/** What an erase removed (counts only). */
+export type EraseResult = {
+  events: number;
+  sessions: number;
+  daily_rows: number;
+  actors: number;
+  devices_revoked: number;
+  alerts: number;
+  budgets: number;
+  pull_requests: number;
+  removed_totals: boolean;
+};
+
+/** Erase a person's data. `confirmName` must be their exact name. */
+export function useErasePerson() {
+  return useAdminMutation(({ id, confirmName, removeTotals }: { id: string; confirmName: string; removeTotals: boolean }) =>
+    api<{ erased: EraseResult }>(`/api/v1/people/${id}/erase`, json("POST", { confirm_name: confirmName, remove_totals: removeTotals })).then((r) => r.erased),
+  );
+}
+
 export function useCreateTeam() {
   return useAdminMutation((t: TeamChange & { name: string }) => api<{ team: Team }>("/api/v1/teams", json("POST", t)));
 }
@@ -271,6 +291,7 @@ const auditActions: Record<string, string> = {
   "person.create": "Added a person",
   "person.update": "Changed a person",
   "person.delete": "Deleted a person",
+  "person.erase": "Erased a person's data",
   "team.create": "Added a team",
   "team.update": "Changed a team",
   "team.delete": "Deleted a team",

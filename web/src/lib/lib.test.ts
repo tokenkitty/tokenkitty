@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { actorKind, suggestName, timeZones, typedValues } from "./admin";
+import { actorKind, auditAction, suggestName, timeZones, typedValues } from "./admin";
 import { alertStatus, budgetLabel, budgetState, pace, parseThresholds } from "./alerts";
 import type { Point } from "./api";
 import { activePreset, addDays, daysBetween, effectiveRange, emptyLists, parseFilters, presetRange, todayIn, toSearch, withList } from "./filters";
@@ -153,6 +153,12 @@ describe("admin", () => {
 
   it("sends only the credential fields that were typed", () => {
     expect(typedValues({ api_key: " sk-1 ", org: "", codex_keys: "  " })).toEqual({ api_key: "sk-1" });
+  });
+
+  it("names audit actions, and shows an unknown one as it is", () => {
+    expect(auditAction("person.erase")).toBe("Erased a person's data");
+    expect(auditAction("person.delete")).toBe("Deleted a person");
+    expect(auditAction("something.new")).toBe("something.new");
   });
 
   it("lists time zones with UTC and the current one", () => {
