@@ -1,6 +1,6 @@
 <template>
   <p class="credit">
-    Demo and docs hosting kindly provided by
+    Demo hosting kindly provided by
     <a href="https://bashrack.com" target="_blank" rel="noopener">Bashrack</a>.
   </p>
 </template>

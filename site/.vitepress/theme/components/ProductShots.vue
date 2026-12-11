@@ -38,7 +38,7 @@ const active = ref(0);
       A demo company of 12 invented developers. You can
       <a :href="withBase('/quickstart/#_2-run-the-server')">fill your own server with the same data</a> to look around before connecting anyone.
       <span class="hosting">
-        Demo and docs hosting kindly provided by
+        Demo hosting kindly provided by
         <a href="https://bashrack.com" target="_blank" rel="noopener">Bashrack</a>.
       </span>
     </p>

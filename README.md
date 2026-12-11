@@ -12,7 +12,7 @@ Your team runs Claude Code, Codex, Cursor and Copilot: four bills, four dashboar
   <img src="assets/demo/tokenkitty-demo.gif" width="720" alt="A 10-second tour of the Tokenkitty dashboard: the People page lists a demo team, then one developer's page rolls four tools (Claude Code, Cursor, Codex and Antigravity) into one total, each with its cost and where the cost came from.">
 </p>
 
-<sub>The demo is a made-up company of 12 invented developers. You can fill your own server with the same data to look around: see "Run the server" below. Demo and docs hosting kindly provided by <a href="https://bashrack.com">Bashrack</a>.</sub>
+<sub>The demo is a made-up company of 12 invented developers. You can fill your own server with the same data to look around: see "Run the server" below. Demo hosting kindly provided by <a href="https://bashrack.com">Bashrack</a>.</sub>
 
 > **Status: alpha.** Collectors for Claude Code, Codex, Antigravity and OpenCode, the vendor importers (Anthropic, OpenAI, Cursor, GitHub Copilot), budgets and alerts, and cost per merged PR work. The vendor importers follow the vendors' documentation but have not yet been checked against live admin accounts. Expect breaking changes before 1.0.
 
@@ -112,7 +112,7 @@ To report a security issue, follow [SECURITY.md](SECURITY.md). Please don't open
 
 [ccusage](https://github.com/ryoppippi/ccusage) is used as a reference for checking token totals. Tokenkitty has its own parsers and shares no code with it.
 
-Demo and docs hosting kindly provided by [Bashrack](https://bashrack.com) (bashrack.com).
+Demo hosting kindly provided by [Bashrack](https://bashrack.com) (bashrack.com).
 
 ## License
 

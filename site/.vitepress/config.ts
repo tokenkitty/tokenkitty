@@ -7,14 +7,21 @@ const description = "Open-source, self-hosted dashboard for what your team spend
 // The public address, once the site is hosted: SITE_URL=https://docs.example.com task site:build.
 // It turns on absolute social-preview links and a sitemap; without it neither is emitted.
 const siteUrl = (process.env.SITE_URL ?? "").replace(/\/+$/, "");
+// A site served under a path (https://tokenkitty.github.io/tokenkitty) needs that path as its
+// base; one at the root of a host name needs none. SITE_URL says which, so one setting is enough.
+const base = siteUrl ? new URL(siteUrl).pathname.replace(/\/*$/, "/") : "/";
 
 export default defineConfig({
   title,
   description,
   lang: "en-US",
+  base,
   cleanUrls: true,
   lastUpdated: false,
-  sitemap: siteUrl ? { hostname: siteUrl } : undefined,
+  // the trailing slash keeps the base path when page links are added to the host name
+  sitemap: siteUrl ? { hostname: `${siteUrl}/` } : undefined,
+  // site/README.md is a note for people working on the site, not a page of it
+  srcExclude: ["README.md"],
   vite: {
     // On Windows, a shell whose working directory has a lowercase drive letter ("d:\...")
     // made VitePress fail to match pages to their bundles. Keeping paths as given avoids it.
@@ -47,7 +54,7 @@ export default defineConfig({
     },
   },
   head: [
-    ["link", { rel: "icon", type: "image/svg+xml", href: "/favicon.svg" }],
+    ["link", { rel: "icon", type: "image/svg+xml", href: `${base}favicon.svg` }],
     ["meta", { name: "theme-color", content: "#2a78d6" }],
     ["meta", { property: "og:type", content: "website" }],
     ["meta", { property: "og:site_name", content: title }],
@@ -123,7 +130,7 @@ export default defineConfig({
     search: { provider: "local" },
     editLink: { pattern: `${repo}/edit/main/site/:path`, text: "Suggest a change to this page" },
     footer: {
-      message: 'Released under the Apache-2.0 license. Demo and docs hosting kindly provided by <a href="https://bashrack.com" target="_blank" rel="noopener">Bashrack</a> (bashrack.com).',
+      message: 'Released under the Apache-2.0 license. Demo hosting kindly provided by <a href="https://bashrack.com" target="_blank" rel="noopener">Bashrack</a> (bashrack.com).',
       copyright: "Tokenkitty contributors",
     },
     outline: { level: [2, 3], label: "On this page" },
