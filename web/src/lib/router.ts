@@ -38,3 +38,18 @@ export function navigate(to: string, { replace = false } = {}): void {
   }
   for (const fn of listeners) fn();
 }
+
+/** What the Manage page marks itself with in the page switch. It has no "/", so no URL can equal it. */
+export const MANAGE_PAGE = "manage";
+
+/** The Manage tab a path points at ("/manage/people" gives "people"): only for admins, and only for a real tab. */
+export function manageTabOf<T extends string>(path: string, isAdmin: boolean, tabs: readonly T[]): T | null {
+  if (!isAdmin || !path.startsWith("/manage/")) return null;
+  const tab = path.slice("/manage/".length);
+  return tabs.find((t) => t === tab) ?? null;
+}
+
+/** The page to show: the Manage page, nothing for a page a developer may not see, or the path itself. */
+export function pageKey(path: string, managing: boolean, hidden: boolean): string {
+  return managing ? MANAGE_PAGE : hidden ? "" : path;
+}
