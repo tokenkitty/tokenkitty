@@ -375,10 +375,11 @@ func scanActor(r pgx.Row) (Actor, error) {
 }
 
 // ListActors returns actors, most recently used first; with unassigned, only
-// those with no person.
+// those with no person. The anonymous actors that hold an erased person's cost
+// rows (D73) are left out: there is nothing to map them to.
 func (s *Store) ListActors(ctx context.Context, unassigned bool) ([]Actor, error) {
 	rows, err := s.db.Query(ctx, `SELECT `+actorColumns+actorFrom+`
-		WHERE a.org_id = $1 AND (NOT $2 OR a.person_id IS NULL)
+		WHERE a.org_id = $1 AND (NOT $2 OR a.person_id IS NULL) AND a.value NOT LIKE 'erased:%'
 		ORDER BY 8 DESC, a.first_seen_at DESC, a.id`, s.orgID, unassigned)
 	if err != nil {
 		return nil, fmt.Errorf("list actors: %w", err)
