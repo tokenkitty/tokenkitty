@@ -112,6 +112,8 @@ To report a security issue, follow [SECURITY.md](SECURITY.md). Please don't open
 
 [ccusage](https://github.com/ryoppippi/ccusage) is used as a reference for checking token totals. Tokenkitty has its own parsers and shares no code with it.
 
+Demo and docs hosting kindly provided by [Bashrack](https://bashrack.com) (bashrack.com).
+
 ## License
 
 [Apache-2.0](LICENSE)
