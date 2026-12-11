@@ -4,6 +4,7 @@ import { alertStatus, budgetLabel, budgetState, pace, parseThresholds } from "./
 import type { Point } from "./api";
 import { activePreset, addDays, daysBetween, effectiveRange, emptyLists, parseFilters, presetRange, todayIn, toSearch, withList } from "./filters";
 import { costBasis, formatAgo, formatChange, formatDuration, formatCount, formatPercent, formatRange, formatUSD, planName, rowLabel } from "./format";
+import { MANAGE_PAGE, manageTabOf, pageKey } from "./router";
 import { periods, pivot, seriesColor } from "./series";
 
 // 2026-12-01 23:30 in Addis Ababa (UTC+3) is 20:30 UTC
@@ -166,6 +167,29 @@ describe("admin", () => {
     expect(zones).toContain("UTC");
     expect(zones[0]).toBe("Etc/Some_Old_Name");
     expect(timeZones("UTC").filter((z) => z === "UTC")).toHaveLength(1);
+  });
+});
+
+describe("routing", () => {
+  const tabs = ["people", "teams", "audit"] as const;
+
+  it("points a path at a Manage tab only for an admin and a real tab", () => {
+    expect(manageTabOf("/manage/people", true, tabs)).toBe("people");
+    expect(manageTabOf("/manage/audit", true, tabs)).toBe("audit");
+    expect(manageTabOf("/manage/people", false, tabs)).toBeNull(); // a viewer
+    expect(manageTabOf("/manage/nope", true, tabs)).toBeNull();
+    expect(manageTabOf("/manage", true, tabs)).toBeNull(); // no tab: not a page
+    expect(manageTabOf("/manage/", true, tabs)).toBeNull();
+    expect(manageTabOf("/people", true, tabs)).toBeNull();
+  });
+
+  it("never takes a URL for the Manage page", () => {
+    // "/manage" used to be both the marker and a real path, so typing it showed an empty Manage page
+    expect(pageKey("/manage", false, false)).not.toBe(MANAGE_PAGE);
+    expect(pageKey("/manage", false, false)).toBe("/manage");
+    expect(pageKey("/manage/people", true, false)).toBe(MANAGE_PAGE);
+    expect(pageKey("/people", false, true)).toBe(""); // a developer may not see it
+    expect(pageKey("/people", false, false)).toBe("/people");
   });
 });
 

@@ -9,7 +9,7 @@ import { ErrorText, Loading, PageHeader } from "./components/ui";
 import { api, ApiError, type Me } from "./lib/api";
 import { type Filters, parseFilters, toSearch } from "./lib/filters";
 import { createQueryClient } from "./lib/queries";
-import { navigate, useLocation } from "./lib/router";
+import { MANAGE_PAGE, manageTabOf, navigate, pageKey, useLocation } from "./lib/router";
 import { useTheme } from "./lib/theme";
 import Alerts from "./pages/Alerts";
 import BreakdownPage from "./pages/BreakdownPage";
@@ -92,8 +92,8 @@ export function Dashboard({ me }: { me: Me }) {
 
   const isAdmin = me.user.role === "admin";
   const isSelf = me.user.role === "self";
-  const manageTab = path.startsWith("/manage/") ? (path.slice("/manage/".length) as ManageTab) : null;
-  const managing = isAdmin && manageTab !== null && manageTabs.includes(manageTab);
+  const manageTab = manageTabOf(path, isAdmin, manageTabs);
+  const managing = manageTab !== null;
   // a developer sees only their own usage: people and team pages would show one row
   const nav: NavItem[] = isSelf
     ? [
@@ -126,7 +126,7 @@ export function Dashboard({ me }: { me: Me }) {
   const hidden = isSelf && ["/budgets", "/alerts", "/people", "/teams"].includes(path);
   const report = hidden ? undefined : reportPages[path];
   let page;
-  switch (managing ? "/manage" : hidden ? "" : path) {
+  switch (pageKey(path, managing, hidden)) {
     case "/me":
       page = <MyData />;
       break;
@@ -136,7 +136,7 @@ export function Dashboard({ me }: { me: Me }) {
     case "/alerts":
       page = <Alerts isAdmin={isAdmin} />;
       break;
-    case "/manage":
+    case MANAGE_PAGE:
       page = <Manage tab={manageTab as ManageTab} onTab={(t) => navigate(`/manage/${t}`)} />;
       break;
     case "/":
