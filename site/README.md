@@ -21,6 +21,12 @@ docker run --rm -p 8080:8080 tokenkitty-site
 
 `SITE_URL` turns on absolute social-preview links and a sitemap; without it neither is produced. The image answers `/healthz`, serves clean URLs (`/faq`), returns the custom 404 page with status 404, caches the hashed files under `/assets/` for a year and checks pages on every visit.
 
+## Dependencies
+
+`package.json` overrides `vite` to a patched 6.x release. VitePress 1.6 depends on Vite 5, which has open security advisories that are fixed only from Vite 6.4.x on. They affect the development server (`task site:dev`), not the built site, but there is no reason to keep them. The build, the pages and the interactive parts (tabs, code groups, search) were compared before and after and are identical.
+
+Dependabot does not update overrides. When Vite publishes another security fix, raise the version in `package.json` by hand, run `npm install` and `npm audit`, and check the build. Remove the override once a stable VitePress release depends on a patched Vite.
+
 ## Writing rules
 
 - **Every statement must be true of the code.** Check a claim against the source or a test before you write it, and say what was and wasn't verified. The per-source "tested with" lines come from `collector/sources/<tool>/README.md`: change them together.
