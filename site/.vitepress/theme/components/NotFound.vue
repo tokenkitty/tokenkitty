@@ -11,7 +11,7 @@ const links = [
 
 <template>
   <div class="nf">
-    <img src="/favicon.svg" alt="" width="64" height="64" />
+    <img :src="withBase('/favicon.svg')" alt="" width="64" height="64" />
     <h1>That page has walked the plank</h1>
     <p>It may have moved, or the link may be wrong. These are good places to start:</p>
     <ul>

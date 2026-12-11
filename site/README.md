@@ -9,6 +9,12 @@ task site:build    # builds into .vitepress/dist, and fails on a dead link betwe
 
 Without `task`: `cd site && npm ci && npm run dev`.
 
+## Publishing
+
+The live site is published to GitHub Pages by `.github/workflows/docs.yml` whenever something under `site/` changes on `main`. The workflow builds with `SITE_URL=https://tokenkitty.github.io/tokenkitty`.
+
+The path in `SITE_URL` becomes the site's base path (`/tokenkitty/`), so a site on its own host name (`https://docs.example.com`) is built at `/` with the same setting. Build with a `SITE_URL` that matches where you serve the files: a build for `/tokenkitty/` does not work when served from the root.
+
 ## Container image
 
 `site/Dockerfile` builds the site and serves it with nginx as a non-root user on port 8080. The context is this folder.
@@ -19,7 +25,7 @@ docker build --build-arg SITE_URL=https://docs.example.com -t tokenkitty-site si
 docker run --rm -p 8080:8080 tokenkitty-site
 ```
 
-`SITE_URL` turns on absolute social-preview links and a sitemap; without it neither is produced. The image answers `/healthz`, serves clean URLs (`/faq`), returns the custom 404 page with status 404, caches the hashed files under `/assets/` for a year and checks pages on every visit.
+`SITE_URL` turns on absolute social-preview links and a sitemap; without it neither is produced. Give the image a `SITE_URL` without a path (`https://docs.example.com`), because nginx serves from the root. The image answers `/healthz`, serves clean URLs (`/faq`), returns the custom 404 page with status 404, caches the hashed files under `/assets/` for a year and checks pages on every visit.
 
 ## Dependencies
 
