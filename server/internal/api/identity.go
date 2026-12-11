@@ -18,6 +18,7 @@ type IdentityStore interface {
 	CreatePerson(ctx context.Context, by string, in store.PersonInput) (store.Person, error)
 	UpdatePerson(ctx context.Context, by, personID string, in store.PersonInput) (store.Person, error)
 	DeletePerson(ctx context.Context, by, personID string) error
+	ErasePerson(ctx context.Context, by, personID string, opts store.EraseOptions) (store.EraseResult, error)
 	ListTeams(ctx context.Context) ([]store.Team, error)
 	CreateTeam(ctx context.Context, by string, in store.TeamInput) (store.Team, error)
 	UpdateTeam(ctx context.Context, by, teamID string, in store.TeamInput) (store.Team, error)
@@ -186,6 +187,8 @@ func identityFailed(o Options, w http.ResponseWriter, err error, conflict string
 		writeFieldError(w, "team_id", "no such team")
 	case errors.Is(err, store.ErrNoPerson):
 		writeFieldError(w, "person_id", "no such person")
+	case errors.Is(err, store.ErrConfirmName):
+		writeFieldError(w, "confirm_name", "does not match the person's name")
 	default:
 		o.Logger.Error("identity change failed", "err", err)
 		writeError(w, http.StatusInternalServerError, "internal", "the change failed")
@@ -266,6 +269,26 @@ func mountIdentity(mux *http.ServeMux, o Options) {
 			return
 		}
 		w.WriteHeader(http.StatusNoContent)
+	}))
+	// Erase is deliberate: the body must carry the person's name (D73).
+	mux.HandleFunc("POST /api/v1/people/{id}/erase", admin(func(w http.ResponseWriter, r *http.Request) {
+		personID, ok := pathID(w, r)
+		if !ok {
+			return
+		}
+		var req struct {
+			ConfirmName  string `json:"confirm_name"`
+			RemoveTotals bool   `json:"remove_totals"`
+		}
+		if !decodeStrict(w, r, maxIdentityBody, &req) {
+			return
+		}
+		res, err := o.Identity.ErasePerson(r.Context(), by(r), personID, store.EraseOptions{ConfirmName: req.ConfirmName, RemoveTotals: req.RemoveTotals})
+		if err != nil {
+			identityFailed(o, w, err, "")
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"erased": res})
 	}))
 
 	mux.HandleFunc("GET /api/v1/teams", admin(func(w http.ResponseWriter, r *http.Request) {
