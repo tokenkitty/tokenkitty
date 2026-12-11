@@ -37,6 +37,10 @@ const active = ref(0);
     <p class="lede">
       A demo company of 12 invented developers. You can
       <a :href="withBase('/quickstart/#_2-run-the-server')">fill your own server with the same data</a> to look around before connecting anyone.
+      <span class="hosting">
+        Demo and docs hosting kindly provided by
+        <a href="https://bashrack.com" target="_blank" rel="noopener">Bashrack</a>.
+      </span>
     </p>
 
     <div class="tabs" role="tablist" aria-label="Screenshots">
@@ -106,6 +110,15 @@ const active = ref(0);
   max-width: 640px;
   color: var(--vp-c-text-2);
   line-height: 1.6;
+}
+.hosting {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--vp-c-text-3);
+}
+.hosting a {
+  color: var(--vp-c-text-2);
 }
 .tabs {
   display: flex;
