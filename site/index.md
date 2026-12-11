@@ -16,7 +16,7 @@ hero:
       link: /quickstart/
     - theme: alt
       text: Live demo
-      link: https://46-166-172-116.sslip.io
+      link: https://tokenkitty-demo.duckdns.org
     - theme: alt
       text: What we collect
       link: /what-we-collect
