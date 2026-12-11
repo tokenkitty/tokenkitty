@@ -123,7 +123,7 @@ export default defineConfig({
     search: { provider: "local" },
     editLink: { pattern: `${repo}/edit/main/site/:path`, text: "Suggest a change to this page" },
     footer: {
-      message: "Released under the Apache-2.0 license.",
+      message: 'Released under the Apache-2.0 license. Demo and docs hosting kindly provided by <a href="https://bashrack.com" target="_blank" rel="noopener">Bashrack</a> (bashrack.com).',
       copyright: "Tokenkitty contributors",
     },
     outline: { level: [2, 3], label: "On this page" },
