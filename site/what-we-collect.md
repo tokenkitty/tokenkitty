@@ -86,4 +86,12 @@ Two sources need a note:
 
 Usage events are stored for 90 days by default and then deleted, which you can change. The daily totals the dashboard reports from are kept, and they hold counts per device or vendor account, tool, model and repository, never content. Which person an account belongs to is worked out when you ask for a report.
 
-Deleting a person in **Manage** removes their name and email, and unlinks their devices and accounts. Their usage stays in the totals as "Unassigned", and their raw events are deleted when they age out. There is no button yet that erases a person's usage ahead of that schedule. See [Run the server](./quickstart/server#retention), and the [threat model](./threat-model) for what someone who breaks into the server could see.
+**Deleting** a person in **Manage** removes their name and email, and unlinks their devices and accounts. Their usage stays in the totals as "Unassigned", and their raw events are deleted when they age out.
+
+**Erasing** a person's data goes further, for when someone asks. In **Manage**, open the actions for that person, choose **Erase data…** and type their name to confirm. It deletes their usage events, their sessions and the alerts about them, every device, email, key and GitHub login linked to them, any budget set for them, and the person. Their devices are revoked, so a collector that keeps sending is refused, and their name and email are cleared from pull requests. It cannot be undone.
+
+What happens to the money is your choice. By default their daily cost stays, under one anonymous "Unassigned" entry that nothing links back to them, so past totals still add up. Tick **Also remove their cost from the totals** and those rows are deleted too, so the totals drop by what they cost. The audit log records that an erase happened, with counts and the person's internal ID, and no name or email.
+
+Two things an erase cannot do. It cannot recall alerts that were already sent to Slack, email or a webhook. And if you do not remove the tool from their machine, or a vendor import still lists them, new usage arrives later as "Unassigned".
+
+See [Run the server](./quickstart/server#retention), and the [threat model](./threat-model) for what someone who breaks into the server could see.
