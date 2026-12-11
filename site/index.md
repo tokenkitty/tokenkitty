@@ -15,6 +15,9 @@ hero:
       text: Get started
       link: /quickstart/
     - theme: alt
+      text: Live demo
+      link: https://46-166-172-116.sslip.io
+    - theme: alt
       text: What we collect
       link: /what-we-collect
 
