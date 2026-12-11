@@ -35,8 +35,10 @@ const active = ref(0);
   <section class="shots" aria-labelledby="shots-title">
     <h2 id="shots-title">See it with data</h2>
     <p class="lede">
-      A demo company of 12 invented developers. You can
-      <a :href="withBase('/quickstart/#_2-run-the-server')">fill your own server with the same data</a> to look around before connecting anyone.
+      A demo company of 12 invented developers.
+      <a href="https://46-166-172-116.sslip.io" target="_blank" rel="noopener">Open the live demo</a>
+      and sign in as <code>viewer@acme.example</code> with the password <code>tokenkitty-demo-2026</code>; it is read-only and starts over every night at 04:00 UTC.
+      Or <a :href="withBase('/quickstart/#_2-run-the-server')">fill your own server with the same data</a> to look around before connecting anyone.
       <span class="hosting">
         Demo hosting kindly provided by
         <a href="https://bashrack.com" target="_blank" rel="noopener">Bashrack</a>.

@@ -8,6 +8,8 @@
 
 Your team runs Claude Code, Codex, Cursor and Copilot: four bills, four dashboards. Tokenkitty shows who, which repo and which model is spending, and the cost per merged PR, in one place you host yourself.
 
+**Live demo:** https://46-166-172-116.sslip.io. Sign in as `viewer@acme.example` with the password `tokenkitty-demo-2026`. It is read-only, shows invented data, and starts over every night at 04:00 UTC.
+
 <p align="center">
   <img src="assets/demo/tokenkitty-demo.gif" width="720" alt="A 10-second tour of the Tokenkitty dashboard: the People page lists a demo team, then one developer's page rolls four tools (Claude Code, Cursor, Codex and Antigravity) into one total, each with its cost and where the cost came from.">
 </p>
