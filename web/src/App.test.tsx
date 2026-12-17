@@ -188,7 +188,7 @@ describe("Repos", () => {
     expect(html).toContain("$2.00");
     expect(html).toContain("$0.33 API-eq.");
     expect(html).toContain('title="Shown from 3 merged PRs"');
-    expect(html).toContain("Cost per merged PR is attributed by repo");
+    expect(html).toContain("Flat seat and plan fees are not included");
   });
 
   it("tells admins to connect GitHub when no PR merged", () => {

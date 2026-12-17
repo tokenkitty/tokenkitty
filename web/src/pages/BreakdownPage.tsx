@@ -73,7 +73,7 @@ export default function BreakdownPage({ dimension, name, filterKey, filters, onS
           <BreakdownTable dimension={dimension} name={name} rows={rows} onSelect={select} prs={prs} />
           {prs && efficiency.data && efficiency.data.merged_prs > 0 && (
             <p className="border-t border-(--border) px-4 py-3 text-xs text-(--muted) sm:px-5">
-              {`Cost per merged PR is attributed by repo: all spend in a repo over the range, divided by the PRs merged in it. Shown from ${efficiency.data.min_merged_prs} merged PRs.`}
+              {`Cost per merged PR is the usage spend in a repo over the range, divided by the PRs merged in it. Flat seat and plan fees are not included. It is shown from ${efficiency.data.min_merged_prs} merged PRs, and with only a few it can swing a lot.`}
             </p>
           )}
         </>
