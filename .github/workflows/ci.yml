@@ -4,6 +4,10 @@ on:
   push:
     branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  schedule:
+    - cron: "0 5 * * 1" # Mondays: the full matrix, macOS included
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -13,13 +17,50 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # Hosted macOS runners are scarce, so macOS runs only when it can matter:
+  # a PR that touches code that behaves differently on macOS (the collector,
+  # its packages, the installers, Go dependencies, this file), a PR labelled
+  # "macos", the weekly schedule, or a manual run.
+  platforms:
+    runs-on: ubuntu-latest
+    outputs:
+      os: ${{ steps.pick.outputs.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - id: pick
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HAS_LABEL: ${{ contains(github.event.pull_request.labels.*.name, 'macos') }}
+        run: |
+          mac=false
+          case "$EVENT" in
+            schedule|workflow_dispatch) mac=true ;;
+            pull_request)
+              if [ "$HAS_LABEL" = true ]; then
+                mac=true
+              elif git diff --name-only "$BASE_SHA" HEAD | grep -qE '^(collector/|cmd/tokenkitty/|pkg/|internal/|install/|go\.(mod|sum)$|\.github/workflows/ci\.yml$)'; then
+                mac=true
+              fi ;;
+          esac
+          if [ "$mac" = true ]; then
+            echo 'os=["ubuntu-latest","windows-latest","macos-latest"]' >> "$GITHUB_OUTPUT"
+          else
+            echo 'os=["ubuntu-latest","windows-latest"]' >> "$GITHUB_OUTPUT"
+          fi
+          echo "macOS: $mac"
+
   check:
     name: check (${{ matrix.os }})
+    needs: platforms
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: ${{ fromJSON(needs.platforms.outputs.os) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -166,11 +207,12 @@ jobs:
     # the install scripts, end to end: a local "release" made of a fresh build,
     # packaged and named as GoReleaser does, served over HTTP (M5.1)
     name: install (${{ matrix.os }})
+    needs: platforms
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        os: ${{ fromJSON(needs.platforms.outputs.os) }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
