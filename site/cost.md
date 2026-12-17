@@ -69,7 +69,7 @@ Days, ISO weeks (starting on Monday) and months are counted in your organization
 
 ## Cost per merged PR
 
-With the [GitHub importer](./importers/github), the Repos page divides each repository's spend by the pull requests merged in it, as real and as API-equivalent cost. It is hidden for repositories with fewer than three merged pull requests.
+With the [GitHub importer](./importers/github), the Repos page divides each repository's spend by the pull requests merged in it, as real and as API-equivalent cost. Only usage-based spend counts: flat seat and plan fees are not tied to a repository, so they are left out instead of being divided by the PR count. It is hidden for repositories with fewer than three merged pull requests, and with only a few it can move a lot from one range to the next.
 
 ## Exactness
 
