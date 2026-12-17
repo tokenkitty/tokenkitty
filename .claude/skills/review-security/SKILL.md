@@ -1,6 +1,6 @@
 ---
 name: review-security
-description: Security review of a Tokenkitty change or area: device and session auth, roles, ingest limits, the HTTPS and CSRF guards, secrets at rest, outbound webhooks and importers, the web dashboard, and the collector on developer machines. Use when asked for a security review, when a change touches server/internal/api, auth, store, notify or importers, or before a release.
+description: "Security review of a Tokenkitty change or area: device and session auth, roles, ingest limits, the HTTPS and CSRF guards, secrets at rest, outbound webhooks and importers, the web dashboard, and the collector on developer machines. Use when asked for a security review, when a change touches server/internal/api, auth, store, notify or importers, or before a release."
 ---
 
 # Security review
