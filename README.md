@@ -6,7 +6,12 @@
 
 **Open-source, self-hosted dashboard for what your team spends on AI coding agents.**
 
+[![Release](https://img.shields.io/github/v/release/tokenkitty/tokenkitty)](https://github.com/tokenkitty/tokenkitty/releases)
+[![License](https://img.shields.io/badge/license-Apache--2.0-blue)](LICENSE)
+
 Your team runs Claude Code, Codex, Cursor and Copilot: four bills, four dashboards. Tokenkitty shows who, which repo and which model is spending, and the cost per merged PR, in one place you host yourself.
+
+It reads token counts and metadata only. Prompts, responses, code, file paths and commands never leave the machine: see [what it collects](https://tokenkitty.github.io/tokenkitty/what-we-collect).
 
 **Live demo:** https://tokenkitty-demo.duckdns.org. Sign in as `viewer@acme.example` with the password `tokenkitty-demo-2026`. It is read-only, shows invented data, and starts over every night at 04:00 UTC.
 
