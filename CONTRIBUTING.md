@@ -8,6 +8,8 @@ Thanks for helping. This guide covers setup, the rules every change follows, and
 - Want to add a new data source? Use the **New data source** issue template. Sources need extra checks (see below).
 - Questions go to [Discussions](https://github.com/tokenkitty/tokenkitty/discussions), not issues.
 
+Using an AI coding agent? [AGENTS.md](AGENTS.md) gives it the same rules, and `.claude/skills/` has a review checklist (`review-pr`) and a guide for new sources (`add-source`).
+
 ## Development setup
 
 | Tool | Version | Windows install |
